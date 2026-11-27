@@ -3,7 +3,7 @@ import { createServer } from 'node:http';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { SYSTEM_PROMPT, buildUserMessage, parseReply, visiblePart, wantsConcepts } from './coach.ts';
 import { closeDb, getProfile, saveGame } from './db.ts';
-import { ClaudeProvider, createProviders, onPath } from './providers.ts';
+import { ClaudeProvider, CodexProvider, createProviders, onPath } from './providers.ts';
 import type { CoachEvent, CoachRequest, ProviderStatus, SavedGame } from '../src/core/types.ts';
 
 const HOST = '127.0.0.1';
@@ -76,7 +76,15 @@ function providerStatus(): ProviderStatus[] {
         { id: 'opus', label: 'Opus – sâu hơn, chậm hơn' },
       ],
     },
-    { id: 'codex', available: onPath('codex'), models: [{ id: '', label: 'Mặc định của Codex' }] },
+    {
+      id: 'codex',
+      available: onPath('codex'),
+      models: [
+        { id: 'gpt-6-luna', label: 'GPT-6 Luna – nhanh' },
+        { id: 'gpt-6.1-terra', label: 'GPT-6.1 Terra – cân bằng' },
+        { id: 'gpt-6.2-sol', label: 'GPT-6.2 Sol – sâu hơn' },
+      ],
+    },
   ];
 }
 
@@ -193,4 +201,5 @@ server.listen(PORT, HOST, () => {
   console.log(`[server] http://${HOST}:${PORT}`);
   // Start the CLI now so the first move of the first game does not wait for it.
   if (onPath('claude')) (providers.claude as ClaudeProvider).warm('sonnet', SYSTEM_PROMPT);
+  if (onPath('codex')) (providers.codex as CodexProvider).warm();
 });

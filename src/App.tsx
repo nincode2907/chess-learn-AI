@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Chess } from 'chess.js';
 import { Board, type Arrow } from './components/Board.tsx';
-import { CoachPanel, stripConcepts, type FeedItem, type MoveRecord, type StreamState, type SummaryStats } from './components/CoachPanel.tsx';
+import { BoardHoverContext, CoachPanel, stripConcepts, type BoardHover, type FeedItem, type MoveRecord, type StreamState, type SummaryStats } from './components/CoachPanel.tsx';
 import { Setup, loadSettings, saveSettings, type Settings } from './components/Setup.tsx';
 import { sharedEngine, type Engine } from './core/engine.ts';
 import { chooseBotMove, levelByNumber } from './core/bot.ts';
@@ -81,6 +81,8 @@ export default function App() {
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
   const [question, setQuestion] = useState('');
+  /** A move or square the pointer rests on in the coach's text. */
+  const [hover, setHover] = useState<BoardHover | null>(null);
 
   // The engines live for the whole page: a search in flight must survive re-renders and hot reloads.
   if (!analysis.current) analysis.current = sharedEngine('analysis');
@@ -470,7 +472,7 @@ export default function App() {
     update((st) => ({
       ...st,
       hintLevel: level,
-      feed: [...st.feed, { id, kind: 'hint', level, text: fixed[level] ?? '', state: level === 1 ? 'streaming' : 'done' }],
+      feed: [...st.feed, { id, kind: 'hint', level, text: fixed[level] ?? '', state: level === 1 ? 'streaming' : 'done', fen, pvs: level === 4 ? [best.pv] : [] }],
     }));
     if (level === 1) {
       void runCoach(
@@ -488,7 +490,7 @@ export default function App() {
     setQuestion('');
     const fen = chess.current.fen();
     const id = feedId.current++;
-    update((st) => ({ ...st, feed: [...st.feed, { id, kind: 'qa', question: q, text: '', state: 'streaming' }] }));
+    update((st) => ({ ...st, feed: [...st.feed, { id, kind: 'qa', question: q, text: '', state: 'streaming', fen }] }));
     let ev: PositionEval | null = null;
     if (playerEval.current?.fen === fen) ev = await playerEval.current.promise;
     else if (botEval.current?.fen === fen) ev = botEval.current;
@@ -606,6 +608,23 @@ export default function App() {
     [shown],
   );
 
+  // Resting the pointer on a move or square in the coach's text shows it on the board, in the
+  // position it belongs to.
+  const hoverElsewhere = !!hover?.fen && hover.fen !== boardFen;
+  const shownFen = hoverElsewhere ? hover!.fen! : boardFen;
+  const shownArrows = useMemo<Arrow[]>(
+    () => (hover ? (hoverElsewhere ? hover.arrows : [...arrows, ...hover.arrows]) : arrows),
+    [arrows, hover, hoverElsewhere],
+  );
+  const recordCount = game.records.length;
+  // Keep the newest move in sight without the list ever changing size.
+  const moveListEl = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = moveListEl.current;
+    if (el && game.viewPly === null) el.scrollTop = el.scrollHeight;
+  }, [recordCount, game.viewPly]);
+  useEffect(() => setHover(null), [recordCount, game.phase]);
+
   // Player's winning chances for the bar: the newest figure we have.
   let playerWin = 50;
   const lastBrief = [...game.records].reverse().find((r) => r.brief)?.brief;
@@ -654,11 +673,11 @@ export default function App() {
               </div>
             )}
             <Board
-              fen={boardFen}
+              fen={shownFen}
               orientation={playerColor.current}
-              interactive={game.phase === 'player' && !viewed}
-              lastMove={lastMove}
-              arrows={arrows}
+              interactive={game.phase === 'player' && !viewed && !hoverElsewhere}
+              lastMove={hoverElsewhere ? null : lastMove}
+              arrows={shownArrows}
               onMove={(uci) => void playerMove(uci)}
             />
           </div>
@@ -676,7 +695,11 @@ export default function App() {
               <button className="primary" onClick={toSetup}>
                 Ván mới
               </button>
-            ) : null}
+            ) : (
+              <button className="primary" disabled>
+                {game.phase === 'player' ? 'Lượt của bạn' : game.phase === 'grading' ? 'Đang chấm…' : 'Đối thủ đang nghĩ…'}
+              </button>
+            )}
             {!exam && game.phase !== 'over' && (
               <>
                 <button onClick={() => void hint()} disabled={game.phase !== 'player' || !!viewed || game.hintLevel >= 4}>
@@ -695,7 +718,7 @@ export default function App() {
             )}
           </div>
 
-          <div className="movelist">
+          <div className="movelist" ref={moveListEl}>
             {pairs.map((pair, i) => (
               <div key={i} className="move-row">
                 <span className="move-no">{Math.floor(pair[0].ply / 2) + 1}.</span>
@@ -730,13 +753,15 @@ export default function App() {
               </div>
             </div>
           ) : (
-            <CoachPanel
-              feed={game.feed}
-              records={game.records}
-              canExplain={!exam}
-              onExplainMore={explainMore}
-              onView={(ply) => update((s) => ({ ...s, viewPly: ply === s.records.length - 1 ? null : ply }))}
-            />
+            <BoardHoverContext.Provider value={setHover}>
+              <CoachPanel
+                feed={game.feed}
+                records={game.records}
+                canExplain={!exam}
+                onExplainMore={explainMore}
+                onView={(ply) => update((s) => ({ ...s, viewPly: ply === s.records.length - 1 ? null : ply }))}
+              />
+            </BoardHoverContext.Provider>
           )}
           {!(exam && game.phase !== 'over') && (
             <form

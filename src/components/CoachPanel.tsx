@@ -1,8 +1,19 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useMemo, useRef, type ReactNode } from 'react';
 import type { Grade, MoveBrief } from '../core/types.ts';
 import { GRADE_INFO } from '../core/grade.ts';
 import { allowedSans } from '../core/brief.ts';
 import { conceptById } from '../core/concepts.ts';
+import { refsFromBrief, refsFromFen, resolveToken, type Resolved, type TextRefs } from '../core/refs.ts';
+import type { Arrow } from './Board.tsx';
+
+/** What the board should show while the pointer rests on a move or square in the coach's text. */
+export interface BoardHover {
+  /** Position to show, or null to keep the current one. */
+  fen: string | null;
+  arrows: Arrow[];
+}
+
+export const BoardHoverContext = createContext<(h: BoardHover | null) => void>(() => undefined);
 
 export type StreamState = 'idle' | 'streaming' | 'done' | 'error';
 
@@ -27,8 +38,8 @@ export interface MoveRecord {
 
 export type FeedItem =
   | { id: number; kind: 'move'; ply: number }
-  | { id: number; kind: 'qa'; question: string; text: string; state: StreamState }
-  | { id: number; kind: 'hint'; level: number; text: string; state: StreamState }
+  | { id: number; kind: 'qa'; question: string; text: string; state: StreamState; fen?: string; pvs?: string[][] }
+  | { id: number; kind: 'hint'; level: number; text: string; state: StreamState; fen?: string; pvs?: string[][] }
   | { id: number; kind: 'summary'; text: string; state: StreamState; stats: SummaryStats };
 
 export interface SummaryStats {
@@ -39,34 +50,68 @@ export interface SummaryStats {
   counts: Record<Grade, number>;
 }
 
-const SAN_RE = /(?:O-O(?:-O)?|[KQRBN][a-h]?[1-8]?x?[a-h][1-8]|[a-h]x[a-h][1-8](?:=[QRBN])?)[+#]?/g;
+const SAN_RE = /^(?:O-O(?:-O)?|[KQRBN][a-h]?[1-8]?x?[a-h][1-8]|[a-h]x[a-h][1-8](?:=[QRBN])?)[+#]?$/;
+/** Moves and square names, not glued to other letters or digits. */
+const TOKEN_RE = /(?<![A-Za-z0-9À-ỹ])(?:O-O-O|O-O|[KQRBN][a-h]?[1-8]?x?[a-h][1-8](?:=[QRBN])?[+#]?|[a-h]x[a-h][1-8](?:=[QRBN])?[+#]?|[a-h][1-8](?:=[QRBN])?[+#]?)(?![A-Za-z0-9À-ỹ])/g;
 
 export function stripConcepts(text: string): string {
   return text.replace(/\n?\s*CONCEPTS:[^\n]*\s*$/i, '').trimEnd();
 }
 
-/** Marks piece moves and captures the engine brief never mentioned. */
-function withMoveCheck(text: string, allowed: Set<string> | null, key: string): ReactNode[] {
-  if (!allowed) return [text];
+interface TextEnv {
+  /** Moves the engine brief mentions; null when there is nothing to check against. */
+  allowed: Set<string> | null;
+  refs: TextRefs | null;
+}
+
+function hoverOf(r: Resolved): BoardHover {
+  if (r.kind === 'move') return { fen: r.ref.fen, arrows: [{ from: r.ref.from, to: r.ref.to, brush: 'blue' }] };
+  return { fen: r.fen, arrows: [{ from: r.square, brush: 'blue' }] };
+}
+
+/** A move or square in the text: resting the pointer on it shows it on the board. */
+function BoardRef({ token, target, unverified }: { token: string; target: Resolved | null; unverified: boolean }) {
+  const setHover = useContext(BoardHoverContext);
+  const cls = ['ref', target?.kind === 'move' ? 'ref-move' : 'ref-square', unverified ? 'unverified' : ''].join(' ').trim();
+  if (!target) {
+    return (
+      <span className="unverified" title="Nước này không có trong dữ liệu engine — chưa được kiểm chứng">
+        {token}
+      </span>
+    );
+  }
+  return (
+    <span
+      className={cls}
+      title={unverified ? 'Nước này không có trong dữ liệu engine — chưa được kiểm chứng' : undefined}
+      onMouseEnter={() => setHover(hoverOf(target))}
+      onMouseLeave={() => setHover(null)}
+    >
+      {token}
+    </span>
+  );
+}
+
+/** Wraps moves and squares so they can be shown on the board, and marks moves the brief never mentioned. */
+function withBoardRefs(text: string, env: TextEnv, key: string): ReactNode[] {
+  if (!env.allowed && !env.refs) return [text];
   const out: ReactNode[] = [];
   let last = 0;
-  for (const m of text.matchAll(SAN_RE)) {
-    const san = m[0];
-    const bare = san.replace(/[+#]$/, '');
-    if (allowed.has(san) || allowed.has(bare)) continue;
+  for (const m of text.matchAll(TOKEN_RE)) {
+    const token = m[0];
+    const bare = token.replace(/[+#]+$/, '');
+    const unverified = !!env.allowed && SAN_RE.test(token) && !env.allowed.has(token) && !env.allowed.has(bare);
+    const target = env.refs ? resolveToken(token, env.refs) : null;
+    if (!target && !unverified) continue;
     out.push(text.slice(last, m.index));
-    out.push(
-      <span key={`${key}-${m.index}`} className="unverified" title="Nước này không có trong dữ liệu engine — chưa được kiểm chứng">
-        {san}
-      </span>,
-    );
-    last = m.index + san.length;
+    out.push(<BoardRef key={`${key}-${m.index}`} token={token} target={target} unverified={unverified} />);
+    last = m.index + token.length;
   }
   out.push(text.slice(last));
   return out;
 }
 
-function inline(text: string, allowed: Set<string> | null, key: string): ReactNode[] {
+function inline(text: string, env: TextEnv, key: string): ReactNode[] {
   const parts = text.split(/(\*\*[^*]+\*\*)/g);
   return parts.flatMap((p, i): ReactNode[] => {
     if (p.startsWith('**') && p.endsWith('**') && p.length > 4) {
@@ -74,15 +119,26 @@ function inline(text: string, allowed: Set<string> | null, key: string): ReactNo
       const isLabel = /:$/.test(inner);
       return [
         <strong key={`${key}-b${i}`} className={isLabel ? 'label' : 'mv'}>
-          {withMoveCheck(inner, allowed, `${key}-b${i}`)}
+          {isLabel ? inner : withBoardRefs(inner, env, `${key}-b${i}`)}
         </strong>,
       ];
     }
-    return withMoveCheck(p, allowed, `${key}-t${i}`);
+    return withBoardRefs(p, env, `${key}-t${i}`);
   });
 }
 
-export function CoachText({ text, allowed, streaming }: { text: string; allowed: Set<string> | null; streaming: boolean }) {
+export function CoachText({
+  text,
+  allowed,
+  refs = null,
+  streaming,
+}: {
+  text: string;
+  allowed: Set<string> | null;
+  refs?: TextRefs | null;
+  streaming: boolean;
+}) {
+  const env: TextEnv = { allowed, refs };
   const lines = stripConcepts(text).split('\n');
   const blocks: ReactNode[] = [];
   let list: ReactNode[] = [];
@@ -94,10 +150,10 @@ export function CoachText({ text, allowed, streaming }: { text: string; allowed:
     const line = raw.trim();
     if (!line) return;
     if (/^[-•*]\s+/.test(line)) {
-      list.push(<li key={i}>{inline(line.replace(/^[-•*]\s+/, ''), allowed, `l${i}`)}</li>);
+      list.push(<li key={i}>{inline(line.replace(/^[-•*]\s+/, ''), env, `l${i}`)}</li>);
     } else {
       flush();
-      blocks.push(<p key={i}>{inline(line, allowed, `p${i}`)}</p>);
+      blocks.push(<p key={i}>{inline(line, env, `p${i}`)}</p>);
     }
   });
   flush();
@@ -133,7 +189,8 @@ function MoveCard({
   onView: (ply: number) => void;
 }) {
   const b = rec.brief;
-  const allowed = b ? allowedSans(b) : null;
+  const allowed = useMemo(() => (b ? allowedSans(b) : null), [b]);
+  const refs = useMemo(() => (b ? refsFromBrief(b) : null), [b]);
   const moveNo = Math.floor(rec.ply / 2) + 1;
   const title = `${moveNo}${rec.color === 'w' ? '.' : '…'} ${rec.san}`;
   return (
@@ -159,7 +216,7 @@ function MoveCard({
       )}
       {rec.coachError && <div className="error">{rec.coachError}</div>}
       {(rec.coachText || rec.coachState === 'streaming') && (
-        <CoachText text={rec.coachText} allowed={allowed} streaming={rec.coachState === 'streaming'} />
+        <CoachText text={rec.coachText} allowed={allowed} refs={refs} streaming={rec.coachState === 'streaming'} />
       )}
       {rec.concepts.length > 0 && (
         <div className="concepts">
@@ -175,7 +232,7 @@ function MoveCard({
       )}
       {(rec.moreText || rec.moreState === 'streaming') && (
         <div className="more">
-          <CoachText text={rec.moreText} allowed={allowed} streaming={rec.moreState === 'streaming'} />
+          <CoachText text={rec.moreText} allowed={allowed} refs={refs} streaming={rec.moreState === 'streaming'} />
         </div>
       )}
       {canExplain && b && rec.coachState === 'done' && rec.moreState === 'idle' && (
@@ -236,7 +293,7 @@ export function CoachPanel({
           return (
             <div key={item.id} className="card qa-card">
               <div className="question">{item.question}</div>
-              <CoachText text={item.text} allowed={null} streaming={item.state === 'streaming'} />
+              <CoachText text={item.text} allowed={null} refs={item.fen ? refsFromFen(item.fen, item.pvs) : null} streaming={item.state === 'streaming'} />
             </div>
           );
         }
@@ -246,7 +303,7 @@ export function CoachPanel({
               <div className="card-head">
                 <span className="who">Gợi ý {item.level}/4</span>
               </div>
-              <CoachText text={item.text} allowed={null} streaming={item.state === 'streaming'} />
+              <CoachText text={item.text} allowed={null} refs={item.fen ? refsFromFen(item.fen, item.pvs) : null} streaming={item.state === 'streaming'} />
             </div>
           );
         }
