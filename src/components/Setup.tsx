@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { LEVELS } from '../core/bot.ts';
 import { conceptById } from '../core/concepts.ts';
-import { getProfile, getProviders } from '../api.ts';
-import type { Profile, ProviderId, ProviderStatus } from '../core/types.ts';
+import { getDrills, getProfile, getProviders } from '../api.ts';
+import type { DrillQueue, Profile, ProviderId, ProviderStatus } from '../core/types.ts';
 
 export interface Settings {
   color: 'w' | 'b' | 'random';
@@ -33,7 +33,18 @@ export function saveSettings(s: Settings): void {
 
 const RESULT_LABEL: Record<string, string> = { win: 'Thắng', loss: 'Thua', draw: 'Hoà', unfinished: 'Dở dang' };
 
-export function Setup({ initial, onStart }: { initial: Settings; onStart: (s: Settings) => void }) {
+export function Setup({
+  initial,
+  onStart,
+  onReview,
+  onDrills,
+}: {
+  initial: Settings;
+  onStart: (s: Settings) => void;
+  onReview: (gameId: string) => void;
+  onDrills: () => void;
+}) {
+  const [drills, setDrills] = useState<DrillQueue | null>(null);
   const [s, setS] = useState<Settings>(initial);
   const [providers, setProviders] = useState<ProviderStatus[] | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
@@ -42,6 +53,7 @@ export function Setup({ initial, onStart }: { initial: Settings; onStart: (s: Se
   useEffect(() => {
     getProviders().then(setProviders, () => setServerDown(true));
     getProfile().then(setProfile, () => undefined);
+    getDrills(1).then(setDrills, () => undefined);
   }, []);
 
   const current = providers?.find((p) => p.id === s.provider);
@@ -122,11 +134,15 @@ export function Setup({ initial, onStart }: { initial: Settings; onStart: (s: Se
         <button className="primary big" onClick={() => onStart(s)}>
           Bắt đầu ván
         </button>
+        <button className="big secondary" onClick={onDrills} disabled={!drills || drills.total === 0} title="Giải lại những thế cờ bạn từng đi sai, ôn theo lịch giãn cách">
+          Luyện lại sai lầm
+          {drills && drills.total > 0 && <span className="due">{drills.dueCount > 0 ? `${drills.dueCount} bài đến hạn` : 'chưa có bài đến hạn'}</span>}
+        </button>
       </div>
 
       <div className="setup-side">
         <h2>Hồ sơ của bạn</h2>
-        {!profile || profile.games === 0 ? (
+        {!profile || (profile.games === 0 && profile.recent.length === 0) ? (
           <p className="note">Chưa có ván nào. Chơi xong ván đầu tiên, Elo ước lượng và các điểm yếu hay gặp sẽ hiện ở đây.</p>
         ) : (
           <>
@@ -165,10 +181,12 @@ export function Setup({ initial, onStart }: { initial: Settings; onStart: (s: Se
             <ul className="recent">
               {profile.recent.slice(0, 6).map((g) => (
                 <li key={g.id}>
-                  <span>{RESULT_LABEL[g.result]} · bot {g.botElo}</span>
-                  <span>
-                    {Math.round(g.accuracy)}% · ~{g.estimatedElo}
-                  </span>
+                  <button className="recent-game" onClick={() => onReview(g.id)} title="Xem lại ván này">
+                    <span>{RESULT_LABEL[g.result]} · bot {g.botElo}</span>
+                    <span>
+                      {Math.round(g.accuracy)}%{g.estimatedElo ? ` · ~${g.estimatedElo}` : ''} ›
+                    </span>
+                  </button>
                 </li>
               ))}
             </ul>

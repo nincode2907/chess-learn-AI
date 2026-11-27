@@ -211,7 +211,76 @@ export interface SavedGame {
   estimatedElo: number;
   counts: Record<Grade, number>;
   pgn: string;
-  mistakes: { ply: number; san: string; fen: string; grade: Grade; winDrop: number; concepts: string[] }[];
+  mistakes: { ply: number; san: string; fen: string; grade: Grade; winDrop: number; concepts: string[]; bestSan?: string | null; bestUci?: string | null }[];
+  /** Every move of the game, for the review screen. Absent on games saved before reviews existed. */
+  moves?: SavedMove[];
+  /** False when the game was too short to count towards the Elo estimate and averages. Default true. */
+  rated?: boolean;
+}
+
+/** One move of a saved game, with what the engine and the coach said about it. */
+export interface SavedMove {
+  ply: number;
+  san: string;
+  uci: string;
+  isPlayer: boolean;
+  /** The player's winning chances after this move, 0..100; null if it was never evaluated. */
+  playerWin: number | null;
+  grade: Grade | null;
+  winDrop: number | null;
+  bestSan: string | null;
+  bestUci: string | null;
+  coachText: string;
+  concepts: string[];
+}
+
+/** Row of GET /api/games. */
+export interface GameListItem {
+  id: string;
+  endedAt: string;
+  playerColor: Color;
+  botLevel: number;
+  botElo: number;
+  result: SavedGame['result'];
+  accuracy: number;
+  estimatedElo: number;
+  rated: boolean;
+  moveCount: number;
+  /** Whether GET /api/games/:id will return `moves`. */
+  hasMoves: boolean;
+}
+
+/** A position where the player went wrong, to be solved again later. */
+export interface Drill {
+  id: number;
+  gameId: string;
+  /** Position before the mistake; the player is to move. */
+  fen: string;
+  playedSan: string;
+  bestSan: string | null;
+  bestUci: string | null;
+  grade: Grade;
+  winDrop: number;
+  concepts: string[];
+  /** Consecutive correct answers so far. */
+  reps: number;
+  dueAt: string;
+}
+
+/** Response of GET /api/drills. */
+export interface DrillQueue {
+  /** Drills due now, most overdue first. */
+  due: Drill[];
+  dueCount: number;
+  total: number;
+  /** When the next drill becomes due, if none are due now. */
+  nextDueAt: string | null;
+}
+
+/** Response of POST /api/drills/:id/result. */
+export interface DrillResult {
+  reps: number;
+  dueAt: string;
 }
 
 /** Response of GET /api/profile. */

@@ -1,4 +1,4 @@
-import type { CoachEvent, CoachRequest, Profile, ProviderStatus, SavedGame } from './core/types.ts';
+import type { CoachEvent, CoachRequest, DrillQueue, DrillResult, GameListItem, Profile, ProviderStatus, SavedGame } from './core/types.ts';
 
 /** Streams the coach's reply. Resolves when the stream ends; rejects on abort. */
 export async function streamCoach(
@@ -72,4 +72,32 @@ export function resetCoach(sessionId: string): void {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ sessionId }),
   }).catch(() => undefined);
+}
+
+async function getJson<T>(url: string): Promise<T> {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(String(res.status));
+  return res.json();
+}
+
+export function listGames(limit = 30): Promise<GameListItem[]> {
+  return getJson(`/api/games?limit=${limit}`);
+}
+
+export function getGame(id: string): Promise<SavedGame> {
+  return getJson(`/api/games/${encodeURIComponent(id)}`);
+}
+
+export function getDrills(limit = 10): Promise<DrillQueue> {
+  return getJson(`/api/drills?limit=${limit}`);
+}
+
+export async function sendDrillResult(id: number, correct: boolean): Promise<DrillResult> {
+  const res = await fetch(`/api/drills/${id}/result`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ correct }),
+  });
+  if (!res.ok) throw new Error(String(res.status));
+  return res.json();
 }

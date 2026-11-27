@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Chess } from 'chess.js';
 import { Board, type Arrow } from './components/Board.tsx';
 import { BoardHoverContext, CoachPanel, stripConcepts, type BoardHover, type FeedItem, type MoveRecord, type StreamState, type SummaryStats } from './components/CoachPanel.tsx';
+import { Review } from './components/Review.tsx';
+import { Drills } from './components/Drills.tsx';
 import { Setup, loadSettings, saveSettings, type Settings } from './components/Setup.tsx';
 import { sharedEngine, type Engine } from './core/engine.ts';
 import { chooseBotMove, levelByNumber } from './core/bot.ts';
@@ -83,6 +85,10 @@ export default function App() {
   const [question, setQuestion] = useState('');
   /** A move or square the pointer rests on in the coach's text. */
   const [hover, setHover] = useState<BoardHover | null>(null);
+  /** Which screen is showing besides the game itself. */
+  const [view, setView] = useState<{ name: 'play' } | { name: 'review'; id: string } | { name: 'drills' }>({ name: 'play' });
+  /** Id of the finished game once it is stored and can be reviewed. */
+  const [savedGameId, setSavedGameId] = useState<string | null>(null);
 
   // The engines live for the whole page: a search in flight must survive re-renders and hot reloads.
   if (!analysis.current) analysis.current = sharedEngine('analysis');
@@ -217,31 +223,60 @@ export default function App() {
       const worst = mine
         .filter((r) => BAD.includes(r.brief!.grade.grade))
         .sort((a, b) => b.brief!.grade.winDrop - a.brief!.grade.winDrop);
-      if (enoughMoves) void saveGame({
-        id: sessionId.current,
-        startedAt: startedAt.current,
-        endedAt: new Date().toISOString(),
-        playerColor: playerColor.current,
-        botLevel: level.level,
-        botElo: level.elo,
-        result,
-        accuracy,
-        estimatedElo: eloForRecord,
-        counts,
-        pgn: c.pgn(),
-        mistakes: worst.map((r) => ({
-          ply: r.ply,
-          san: r.san,
-          fen: r.fenBefore,
-          grade: r.brief!.grade.grade,
-          winDrop: r.brief!.grade.winDrop,
-          concepts: r.concepts.length ? r.concepts : r.brief!.conceptHints,
-        })),
-      }).catch(() => undefined);
+      const endedAt = new Date().toISOString();
+      const pgn = c.pgn();
+      // Every game is kept for review and drills; only long enough ones count towards the Elo estimate.
+      const persist = () => {
+        const records = gameRef.current.records;
+        const bad = records.filter((r) => r.isPlayer && r.brief && BAD.includes(r.brief.grade.grade));
+        return saveGame({
+          id: sessionId.current,
+          startedAt: startedAt.current,
+          endedAt,
+          playerColor: playerColor.current,
+          botLevel: level.level,
+          botElo: level.elo,
+          result,
+          accuracy,
+          estimatedElo: eloForRecord,
+          rated: enoughMoves,
+          counts,
+          pgn,
+          mistakes: bad.map((r) => ({
+            ply: r.ply,
+            san: r.san,
+            fen: r.fenBefore,
+            grade: r.brief!.grade.grade,
+            winDrop: r.brief!.grade.winDrop,
+            concepts: r.concepts.length ? r.concepts : r.brief!.conceptHints,
+            bestSan: r.brief!.best?.san ?? null,
+            bestUci: r.brief!.best ? r.bestUci : null,
+          })),
+          moves: records.map((r) => ({
+            ply: r.ply,
+            san: r.san,
+            uci: r.uci,
+            isPlayer: r.isPlayer,
+            playerWin: r.brief?.playerWin ?? null,
+            grade: r.brief?.grade.grade ?? null,
+            winDrop: r.brief?.grade.winDrop ?? null,
+            bestSan: r.brief?.best?.san ?? null,
+            bestUci: r.brief?.best ? r.bestUci : null,
+            coachText: stripConcepts(r.coachText),
+            concepts: r.concepts,
+          })),
+        }).then(
+          () => setSavedGameId(sessionId.current),
+          () => undefined,
+        );
+      };
+      void persist();
 
       // Let the last move's explanation finish before the summary takes over the coach.
       await coachIdle.current;
       if (t !== token.current) return;
+      // Save again now that the last move's explanation and concepts are in.
+      void persist();
       void runCoach(
         {
           type: 'summary',
@@ -568,6 +603,7 @@ export default function App() {
       coachCtl.current?.abort();
       if (sessionId.current) resetCoach(sessionId.current);
       sessionId.current = crypto.randomUUID();
+      setSavedGameId(null);
       startedAt.current = new Date().toISOString();
       chess.current = new Chess();
       playerColor.current = next.color === 'random' ? (Math.random() < 0.5 ? 'w' : 'b') : next.color;
@@ -674,8 +710,21 @@ export default function App() {
     over: game.resultText ?? 'Ván cờ kết thúc',
   };
 
+  if (view.name === 'review') {
+    return <Review gameId={view.id} onExit={() => setView({ name: 'play' })} />;
+  }
+  if (view.name === 'drills') {
+    return <Drills onExit={() => setView({ name: 'play' })} provider={settings.provider} model={settings.model} />;
+  }
   if (game.phase === 'setup') {
-    return <Setup initial={settings} onStart={startGame} />;
+    return (
+      <Setup
+        initial={settings}
+        onStart={startGame}
+        onReview={(id) => setView({ name: 'review', id })}
+        onDrills={() => setView({ name: 'drills' })}
+      />
+    );
   }
 
   const showBar = !exam || game.phase === 'over';
@@ -726,9 +775,14 @@ export default function App() {
                 Đối thủ đi <kbd>Space</kbd>
               </button>
             ) : game.phase === 'over' ? (
-              <button className="primary" onClick={toSetup}>
-                Ván mới
-              </button>
+              <>
+                <button className="primary" onClick={toSetup}>
+                  Ván mới
+                </button>
+                <button disabled={savedGameId !== sessionId.current} onClick={() => setView({ name: 'review', id: sessionId.current })} title="Đồ thị cơ hội thắng và nhận xét từng nước">
+                  Xem lại ván
+                </button>
+              </>
             ) : (
               <button className="primary" disabled>
                 {game.phase === 'player' ? 'Lượt của bạn' : game.phase === 'grading' ? 'Đang chấm…' : 'Đối thủ đang nghĩ…'}

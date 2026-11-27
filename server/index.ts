@@ -2,7 +2,7 @@
 import { createServer } from 'node:http';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { SYSTEM_PROMPT, buildUserMessage, parseReply, visiblePart, wantsConcepts } from './coach.ts';
-import { closeDb, getProfile, saveGame } from './db.ts';
+import { closeDb, getDrills, getGame, getProfile, listGames, recordDrillResult, saveGame } from './db.ts';
 import { ClaudeProvider, CodexProvider, createProviders, onPath } from './providers.ts';
 import type { CoachEvent, CoachRequest, ProviderStatus, SavedGame } from '../src/core/types.ts';
 
@@ -152,12 +152,19 @@ async function coach(req: IncomingMessage, res: ServerResponse): Promise<void> {
   }
 }
 
+/** `?limit=` clamped to 1..max; anything unreadable falls back to the default. */
+function limitParam(url: URL, fallback: number, max: number): number {
+  const n = Number(url.searchParams.get('limit'));
+  return Number.isInteger(n) && n > 0 ? Math.min(n, max) : fallback;
+}
+
 function validateGame(g: any): SavedGame {
   const ok =
     g && typeof g.id === 'string' && g.id && typeof g.startedAt === 'string' && typeof g.endedAt === 'string' &&
     (g.playerColor === 'w' || g.playerColor === 'b') && Number.isFinite(g.botLevel) && Number.isFinite(g.botElo) &&
     ['win', 'loss', 'draw', 'unfinished'].includes(g.result) && Number.isFinite(g.accuracy) && Number.isFinite(g.estimatedElo) &&
-    typeof g.pgn === 'string' && (g.mistakes === undefined || Array.isArray(g.mistakes));
+    typeof g.pgn === 'string' && (g.mistakes === undefined || Array.isArray(g.mistakes)) &&
+    (g.moves === undefined || Array.isArray(g.moves)) && (g.rated === undefined || typeof g.rated === 'boolean');
   if (!ok) throw new HttpError(400, 'Ván cờ không đúng định dạng.');
   return g as SavedGame;
 }
@@ -166,7 +173,8 @@ const server = createServer((req, res) => {
   void (async () => {
     try {
       if (!isLocal(req)) throw new HttpError(403, 'Chỉ dùng được từ máy này.');
-      const path = new URL(req.url ?? '/', 'http://localhost').pathname;
+      const url = new URL(req.url ?? '/', 'http://localhost');
+      const path = url.pathname;
       const route = `${req.method} ${path}`;
       if (route === 'GET /api/providers') return json(res, 200, providerStatus());
       if (route === 'POST /api/coach') return await coach(req, res);
@@ -178,6 +186,21 @@ const server = createServer((req, res) => {
       if (route === 'POST /api/games') {
         saveGame(validateGame(await readJson(req)));
         return json(res, 200, { ok: true });
+      }
+      if (route === 'GET /api/games') return json(res, 200, listGames(limitParam(url, 30, 200)));
+      if (req.method === 'GET' && path.startsWith('/api/games/')) {
+        const game = getGame(decodeURIComponent(path.slice('/api/games/'.length)));
+        if (!game) throw new HttpError(404, 'Không tìm thấy ván cờ.');
+        return json(res, 200, game);
+      }
+      if (route === 'GET /api/drills') return json(res, 200, getDrills(limitParam(url, 10, 100)));
+      const drill = /^\/api\/drills\/(\d+)\/result$/.exec(path);
+      if (req.method === 'POST' && drill) {
+        const body = await readJson(req);
+        if (!body || typeof body.correct !== 'boolean') throw new HttpError(400, 'Thiếu trường "correct" (true/false).');
+        const result = recordDrillResult(Number(drill[1]), body.correct);
+        if (!result) throw new HttpError(404, 'Không tìm thấy bài luyện.');
+        return json(res, 200, result);
       }
       if (route === 'GET /api/profile') return json(res, 200, getProfile());
       throw new HttpError(404, 'Không tìm thấy.');

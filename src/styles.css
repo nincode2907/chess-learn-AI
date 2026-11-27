@@ -541,3 +541,64 @@ button.big:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 1px
 .tools button:hover:not(:disabled) { border-color: var(--brass); background: var(--panel-3); color: var(--text); }
 .tools button:active:not(:disabled) { transform: translateY(1px); }
 .tools button:disabled { opacity: .4; }
+
+/* ==== DRILLS SCREEN (src/components/Drills.tsx) — begin ===================================== */
+.drills .topbar > button { margin-left: 4px; padding: 6px 12px; font-size: 13px; }
+.drill-progress {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  color: var(--muted); font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .07em;
+  padding: 0 2px 2px;
+}
+.drill-dots { display: flex; flex-wrap: wrap; gap: 5px; justify-content: flex-end; }
+.drill-dots i { width: 9px; height: 9px; border-radius: 50%; background: var(--line); transition: background-color .3s var(--ease), box-shadow .3s var(--ease); }
+.drill-dots i.now { background: var(--brass); box-shadow: 0 0 0 3px #d9a94f33; }
+.drill-dots i.ok { background: var(--moss); }
+.drill-dots i.bad { background: var(--danger); }
+.drill-prompt { border-left: 3px solid var(--brass); }
+.drill-prompt p { margin: 0; line-height: 1.7; }
+.drill-played { font: 700 17px/1 var(--serif); color: #fff7e6; margin: 0 4px 0 2px; }
+.drill-ask { font: 600 18px/1.4 var(--serif); margin-top: 6px !important; color: var(--text); }
+.drill-wait { color: var(--muted); font-style: italic; }
+.drill-verdict { border-left: 3px solid var(--moss); animation: fade .25s ease-out; }
+.drill-verdict.bad { border-left-color: var(--danger); }
+.drill-verdict p { margin: 4px 0; }
+.drill-verdict-title { font: 600 22px/1.25 var(--serif); color: var(--moss); }
+.drill-verdict.bad .drill-verdict-title { color: var(--danger); }
+.drill-compare { display: flex; flex-wrap: wrap; gap: 8px 28px; margin: 10px 0 8px; }
+.drill-san { text-transform: none; letter-spacing: 0; font-size: 13px; color: var(--text-soft); }
+.drill-due { color: var(--muted); font-size: 13px; margin-top: 8px !important; }
+.drill-save-error { color: #ffb4a6; }
+.drill-message { flex: 1; display: grid; place-items: center; padding: 24px; }
+.drill-message-card { max-width: 460px; width: 100%; padding: 26px 24px; text-align: center; }
+.drill-message-card h2 { font: 600 24px/1.25 var(--serif); margin: 0 0 8px; }
+.drill-message-card p { color: var(--text-soft); margin: 6px 0 16px; }
+.drill-score { display: flex; flex-direction: column; align-items: center; gap: 2px; margin: 10px 0; }
+/* ==== DRILLS SCREEN — end =================================================================== */
+
+/* ---- game review (Review.tsx) and setup additions --------------------------------------------- */
+.review-empty { flex: 1; display: grid; place-content: center; gap: 14px; justify-items: center; }
+.review-back { margin-left: auto; min-width: 0 !important; }
+.review-head .summary-stats { margin-top: 0; }
+.review-graph {
+  display: block; width: 100%; height: 120px; margin-top: 8px; cursor: pointer;
+  background: #17120e; border: 1px solid var(--line-soft); border-radius: 8px;
+}
+.graph-area { fill: #d9a94f2e; }
+.graph-line { fill: none; stroke: var(--brass); stroke-width: 2; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+.graph-mid { stroke: #ffffff26; stroke-width: 1; stroke-dasharray: 4 5; vector-effect: non-scaling-stroke; }
+.graph-cursor { stroke: #fff; stroke-width: 1.5; opacity: .75; vector-effect: non-scaling-stroke; }
+.graph-dot { stroke: #17120e; stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.key-moments { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.key-moments button { padding: 4px 10px; font-size: 13px; font-weight: 600; border-radius: 999px; }
+.key-moments button.selected { border-color: var(--brass); background: #d9a94f22; }
+.key-moments small { margin-left: 6px; color: var(--muted); font-weight: 500; }
+.note { color: var(--muted); font-size: 13px; }
+
+button.big.secondary { margin-left: 10px; background: var(--panel-2); border-color: var(--line); font-weight: 600; }
+button.big.secondary .due { margin-left: 10px; padding: 2px 9px; border-radius: 999px; font-size: 12px; background: #d9a94f26; color: var(--brass); }
+.recent li { padding: 0; }
+.recent-game {
+  width: 100%; display: flex; justify-content: space-between; gap: 10px;
+  background: none; border: none; border-radius: 6px; padding: 5px 6px; color: inherit; font-size: inherit; text-align: left;
+}
+.recent-game:hover { background: var(--panel-3); }
