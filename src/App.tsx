@@ -483,31 +483,65 @@ export default function App() {
     }
   }, [patchFeed, runCoach, update]);
 
-  const ask = useCallback(async () => {
+  /** Puts a question about the current position to the coach; `shown` is what the card displays. */
+  const askCoach = useCallback(
+    async (shown: string, q: string) => {
+      const s = gameRef.current;
+      if (!q || s.phase === 'setup') return;
+      const fen = chess.current.fen();
+      const id = feedId.current++;
+      update((st) => ({ ...st, feed: [...st.feed, { id, kind: 'qa', question: shown, text: '', state: 'streaming', fen }] }));
+      let ev: PositionEval | null = null;
+      if (playerEval.current?.fen === fen) ev = await playerEval.current.promise;
+      else if (botEval.current?.fen === fen) ev = botEval.current;
+      else ev = await analysis.current!.analyze(fen);
+      void runCoach(
+        {
+          type: 'ask',
+          question: q,
+          fen,
+          playerColor: playerColor.current,
+          lines: ev.lines.map((l) => toBriefLine(fen, l)),
+          features: analyzePosition(fen),
+        },
+        (text) => patchFeed(id, { text }),
+        (r) => patchFeed(id, { text: r.error ?? r.text, state: r.error ? 'error' : 'done' }),
+      );
+    },
+    [patchFeed, runCoach, update],
+  );
+
+  const ask = useCallback(() => {
     const q = question.trim();
-    const s = gameRef.current;
-    if (!q || s.phase === 'setup') return;
+    if (!q) return;
     setQuestion('');
-    const fen = chess.current.fen();
-    const id = feedId.current++;
-    update((st) => ({ ...st, feed: [...st.feed, { id, kind: 'qa', question: q, text: '', state: 'streaming', fen }] }));
-    let ev: PositionEval | null = null;
-    if (playerEval.current?.fen === fen) ev = await playerEval.current.promise;
-    else if (botEval.current?.fen === fen) ev = botEval.current;
-    else ev = await analysis.current!.analyze(fen);
-    void runCoach(
-      {
-        type: 'ask',
-        question: q,
-        fen,
-        playerColor: playerColor.current,
-        lines: ev.lines.map((l) => toBriefLine(fen, l)),
-        features: analyzePosition(fen),
-      },
-      (text) => patchFeed(id, { text }),
-      (r) => patchFeed(id, { text: r.error ?? r.text, state: r.error ? 'error' : 'done' }),
+    void askCoach(q, q);
+  }, [askCoach, question]);
+
+  /** Explains the position (who is better, why, what to aim for) without handing over a move. */
+  const analyzeNow = useCallback(() => {
+    const myTurn = gameRef.current.phase === 'player';
+    void askCoach(
+      'Phân tích thế cờ hiện tại',
+      'Phân tích thế cờ hiện tại bằng tối đa 4 gạch đầu dòng ngắn: bên nào đang hơn và vì sao, điểm mạnh và điểm yếu chính của mỗi bên, kế hoạch nên theo.' +
+        (myTurn ? ' Không nêu nước đi cụ thể nào cho người chơi, chỉ nói ý tưởng và kế hoạch.' : ''),
     );
-  }, [patchFeed, question, runCoach, update]);
+  }, [askCoach]);
+
+  /** Shows the engine's best move outright, with the reason. */
+  const bestMoveNow = useCallback(async () => {
+    const s = gameRef.current;
+    if (s.phase !== 'player' || settingsRef.current.mode === 'exam' || !playerEval.current) return;
+    const t = token.current;
+    const ev = await playerEval.current.promise;
+    const best = ev.lines[0];
+    if (t !== token.current || !best || gameRef.current.phase !== 'player') return;
+    update((st) => ({ ...st, hintLevel: 4 }));
+    void askCoach(
+      `Nước tốt nhất: ${best.san}`,
+      `Nước tốt nhất ở đây là ${best.san} (biến chính: ${best.pv.join(' ')}). Giải thích trong tối đa 3 câu vì sao nó tốt nhất và nó dẫn tới kế hoạch gì.`,
+    );
+  }, [askCoach, update]);
 
   const explainMore = useCallback(
     (ply: number) => {
@@ -702,9 +736,6 @@ export default function App() {
             )}
             {!exam && game.phase !== 'over' && (
               <>
-                <button onClick={() => void hint()} disabled={game.phase !== 'player' || !!viewed || game.hintLevel >= 4}>
-                  Gợi ý {game.hintLevel > 0 ? `${game.hintLevel}/4` : ''}
-                </button>
                 <button onClick={takeBack} disabled={(game.phase !== 'player' && game.phase !== 'await-continue') || !game.records.some((r) => r.isPlayer)}>
                   Đi lại
                 </button>
@@ -763,12 +794,28 @@ export default function App() {
               />
             </BoardHoverContext.Provider>
           )}
+          {!exam && game.phase !== 'over' && (
+            <div className="tools">
+              <button onClick={analyzeNow} disabled={!!viewed || game.phase === 'grading' || game.phase === 'bot-thinking'} title="Coach phân tích thế cờ: ai hơn, vì sao, kế hoạch">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="M16 16l4.5 4.5" /></svg>
+                Phân tích
+              </button>
+              <button onClick={() => void bestMoveNow()} disabled={!!viewed || game.phase !== 'player'} title="Xem ngay nước tốt nhất và lý do">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 17h6M10 20.5h4M8.5 14.5A6 6 0 1 1 15.5 14.5c-.6.5-.9 1.200-.9 2v.5h-5.200v-.5c0-.8-.3-1.500-.9-2z" /></svg>
+                Nước tốt nhất
+              </button>
+              <button onClick={() => void hint()} disabled={!!viewed || game.phase !== 'player' || game.hintLevel >= 4} title="Gợi ý tiết lộ dần qua 4 mức">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7.5" /><path d="M12 2.500v5M12 16.500v5M2.500 12h5M16.500 12h5" /></svg>
+                Gợi ý{game.hintLevel > 0 ? ` ${game.hintLevel}/4` : ''}
+              </button>
+            </div>
+          )}
           {!(exam && game.phase !== 'over') && (
             <form
               className="ask"
               onSubmit={(e) => {
                 e.preventDefault();
-                void ask();
+                ask();
               }}
             >
               <input

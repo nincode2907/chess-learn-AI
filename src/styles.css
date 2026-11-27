@@ -521,3 +521,23 @@ button.big:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 1px
 .ref:hover { background: #5b8fb944; color: #fff; border-bottom-color: transparent; }
 .coach-text .mv .ref { border-bottom: none; padding: 0; margin: 0; }
 .coach-text .mv:hover { background: #5b8fb955; }
+
+/* Cards keep their full height: the feed scrolls instead of squeezing (and clipping) them. */
+.feed > * { flex: none; }
+.summary-title { overflow-wrap: anywhere; padding-top: 2px; }
+.status { min-width: 0; }
+.opponent { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 0 1 auto; }
+
+/* Coach tools above the question box. */
+.tools { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 10px 11px 0; background: #18130f; border-top: 1px solid var(--line-soft); }
+.tools + .ask { border-top: none; }
+.tools button {
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+  padding: 8px 6px 7px; font-size: 13px; font-weight: 600; color: var(--text-soft);
+  background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px;
+  transition: border-color .18s var(--ease), background-color .18s var(--ease), transform .12s var(--ease);
+}
+.tools button svg { width: 20px; height: 20px; fill: none; stroke: var(--brass); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.tools button:hover:not(:disabled) { border-color: var(--brass); background: var(--panel-3); color: var(--text); }
+.tools button:active:not(:disabled) { transform: translateY(1px); }
+.tools button:disabled { opacity: .4; }
