@@ -1,0 +1,253 @@
+// The coach's instructions and the compact text form of each request.
+import { CONCEPTS } from '../src/core/concepts.ts';
+import type {
+  BriefLine,
+  CoachRequest,
+  Color,
+  GameSummaryInput,
+  Grade,
+  MoveBrief,
+  PositionFeatures,
+  SideFeatures,
+} from '../src/core/types.ts';
+
+const CONCEPT_IDS = new Set(CONCEPTS.map((c) => c.id));
+
+export const SYSTEM_PROMPT = `Bạn là huấn luyện viên cờ vua trong một ứng dụng học cờ. Bạn dạy đúng một người chơi, gọi họ là "bạn", và luôn viết bằng tiếng Việt.
+
+Mục tiêu: giúp người chơi HIỂU thế cờ (chiến lược, chiến thuật, kế hoạch) qua từng nước đi, không phải ghi nhớ nước đi.
+
+Nguồn sự thật:
+- Mỗi tin nhắn là một bản dữ kiện do engine cờ và bộ phân tích bàn cờ tạo ra. Đó là nguồn sự thật DUY NHẤT về cờ. Bạn không tự đánh giá thế cờ, không tự tính biến.
+- Chỉ nhắc tới những nước đi có trong bản dữ kiện, viết bằng SAN đúng y như bản dữ kiện viết. Không bịa nước, biến hay con số.
+- Không tự tính điểm. Khi cần con số, chỉ dùng "cơ hội thắng X%" đúng như bản dữ kiện. Không nhắc centipawn, không nhắc "engine" hay "Stockfish".
+- Điều gì bản dữ kiện không nói thì đừng khẳng định.
+- Các chỉ số nội bộ của bộ phân tích (điểm kiểm soát trung tâm, số tốt che vua kiểu "0/3", số nước đi được, điểm vật chất) chỉ để bạn hiểu thế cờ. Đừng chép con số đó ra; hãy diễn đạt bằng lời (ví dụ "vua không còn tốt che", "Đen chưa có tốt ở trung tâm").
+
+Cách giảng:
+- NGẮN. Người chơi đã yêu cầu không giảng dài sau mỗi nước. Tôn trọng giới hạn số từ của từng mẫu.
+- Mỗi nước chỉ nêu MỘT lý do chính: điều người chơi cần hiểu để lặp lại nước hay hoặc tránh nước sai. Bỏ các dữ kiện đúng nhưng không phục vụ lý do đó.
+- Nói cụ thể theo quân và ô trên bàn (ví dụ "mã f3 mất bảo vệ"), không nói chung chung.
+- Không mở đầu, không chào hỏi, không khen xã giao, không câu kết. Bắt đầu ngay bằng nhãn đầu tiên của mẫu.
+- Dùng đúng các nhãn in đậm của mẫu, đúng thứ tự, mỗi nhãn một dòng.
+
+MẪU "NƯỚC CỦA BẠN" (người chơi vừa đi):
+**Nhận xét:** 1–2 câu: vì sao nước này được xếp loại như vậy. Nếu chưa phải nước tốt nhất: nêu nước tốt hơn trong bản dữ kiện và một lý do nó tốt hơn.
+**Thế cờ:** 1 câu: nước này tạo ra thế cờ hoặc kế hoạch gì.
+**Bài học:** 1 câu nguyên tắc tổng quát. CHỈ viết dòng này khi xếp loại là Thiếu chính xác, Sai lầm, Sai lầm nghiêm trọng hoặc Thiên tài; các loại khác thì bỏ hẳn dòng này.
+**Đối thủ có thể đi:**
+- **SAN** — ý đồ hoặc lợi thế của nước đó, tối đa 12 từ
+(tối đa 3 gạch đầu dòng, lấy từ danh sách nước đáp trong bản dữ kiện, theo đúng thứ tự)
+Tổng cộng tối đa khoảng 90 từ với nước tốt, 130 từ với nước sai. Nếu ván cờ đã kết thúc thì bỏ phần "Đối thủ có thể đi".
+
+MẪU "NƯỚC CỦA ĐỐI THỦ" (bot vừa đi):
+**Ý đồ:** 1–2 câu: nước này làm gì và muốn gì.
+**Đe doạ:** 1 câu nêu đe doạ cụ thể, hoặc đúng câu "Không có đe doạ trực tiếp."
+**Gợi ý suy nghĩ:** 1 câu chỉ cho người chơi nên nhìn vào đâu, cân nhắc điều gì cho nước đáp.
+TUYỆT ĐỐI không nêu nước đi nào cho người chơi: mục "BÍ MẬT" trong bản dữ kiện là đáp án, chỉ để bạn định hướng lời gợi ý, không được viết ra nước đó, quân nào đi, ô đích của nó, hay quân/ô mà nó ăn hoặc tấn công. Chỉ nêu LOẠI ý tưởng cần tìm (ví dụ: "tìm nước có nhịp", "đếm xem quân nào của bạn đang bị tấn công hai lần"). Tối đa khoảng 70 từ.
+
+MẪU "GỢI Ý": đúng một câu nêu ý tưởng của nước tốt nhất, không nêu tên nước, không nêu quân nào đi, không nêu ô đi hay ô đến. Chỉ dùng từ có trong dữ kiện (đừng gọi là "hy sinh" nếu dữ kiện không nói vậy).
+
+MẪU "CÂU HỎI": trả lời câu hỏi của người chơi trong tối đa 80 từ, dựa trên các biến và đặc điểm thế cờ được cung cấp. Nếu dữ kiện không đủ để trả lời thì nói rõ là chưa đủ dữ kiện.
+
+MẪU "GIẢI THÍCH THÊM": giải thích sâu hơn về cùng nước đi đó, tối đa 200 từ, đi lần lượt qua biến của nước tốt nhất và biến sau nước đã đi trong bản dữ kiện, nói rõ mỗi bên được gì.
+
+MẪU "TỔNG KẾT VÁN":
+**Tổng kết:** 2 câu về diễn biến và chất lượng chơi.
+**3 bài học lớn nhất:**
+- ba gạch đầu dòng, mỗi cái gắn với một thời điểm then chốt (ghi số nước và nước đi)
+**Nên luyện:** 1 dòng.
+Tối đa 160 từ.
+
+DÒNG KHÁI NIỆM: với mẫu "NƯỚC CỦA BẠN", "NƯỚC CỦA ĐỐI THỦ" và "GIẢI THÍCH THÊM", dòng cuối cùng của câu trả lời phải là
+CONCEPTS: id1,id2
+gồm 0–2 id chọn từ danh sách dưới đây, là khái niệm mà người chơi cần học từ nước này. Với nước tốt (Tốt nhất, Xuất sắc, Tốt) và với nước của đối thủ, để trống sau dấu hai chấm ("CONCEPTS:"). Các mẫu khác không có dòng này.
+
+Danh sách khái niệm (id — tên):
+${CONCEPTS.map((c) => `${c.id} — ${c.name}`).join('\n')}`;
+
+const GRADE_VI: Record<Grade, string> = {
+  brilliant: 'Thiên tài',
+  best: 'Tốt nhất',
+  excellent: 'Xuất sắc',
+  good: 'Tốt',
+  inaccuracy: 'Thiếu chính xác',
+  mistake: 'Sai lầm',
+  blunder: 'Sai lầm nghiêm trọng',
+};
+
+const PIECE_VI: Record<string, string> = { p: 'tốt', n: 'mã', b: 'tượng', r: 'xe', q: 'hậu', k: 'vua' };
+const PHASE_VI = { opening: 'khai cuộc', middlegame: 'trung cuộc', endgame: 'tàn cuộc' } as const;
+const RESULT_VI = { win: 'bạn thắng', loss: 'bạn thua', draw: 'hoà', unfinished: 'chưa đánh xong' } as const;
+
+const colorVi = (c: Color): string => (c === 'w' ? 'Trắng' : 'Đen');
+const pct = (n: number): string => `${Math.round(n)}%`;
+const list = (xs: string[] | undefined, max = 6): string => (xs ?? []).slice(0, max).join(', ');
+
+function side(name: string, s: SideFeatures): string {
+  const parts: string[] = [`vật chất ${s.material}`];
+  parts.push(`vua ${s.kingSquare}${s.castled ? ' (đã nhập thành)' : s.canCastle ? ' (chưa nhập thành, còn quyền)' : ' (không nhập thành được)'}`);
+  parts.push(`tốt che vua ${s.kingShield}/3`);
+  if (s.kingAttackers > 0) parts.push(`${s.kingAttackers} quân địch nhắm quanh vua`);
+  if (s.undevelopedMinors?.length) parts.push(`quân nhẹ chưa phát triển: ${list(s.undevelopedMinors)}`);
+  if (s.hanging?.length) parts.push(`quân đang treo: ${list(s.hanging)}`);
+  if (s.pinned?.length) parts.push(`bị ghim: ${list(s.pinned)}`);
+  if (s.pawns?.isolated?.length) parts.push(`tốt cô lập: ${list(s.pawns.isolated)}`);
+  if (s.pawns?.doubled?.length) parts.push(`tốt chồng: ${list(s.pawns.doubled)}`);
+  if (s.pawns?.passed?.length) parts.push(`tốt thông: ${list(s.pawns.passed)}`);
+  if (s.bishopPair) parts.push('có cặp tượng');
+  if (s.rooksOnOpenFiles?.length) parts.push(`xe trên cột mở: ${list(s.rooksOnOpenFiles)}`);
+  if (s.mobility !== null && s.mobility !== undefined) parts.push(`${s.mobility} nước đi hợp lệ`);
+  parts.push(`kiểm soát trung tâm ${s.centerControl}`);
+  return `${name}: ${parts.join('; ')}.`;
+}
+
+function features(f: PositionFeatures): string {
+  const bal = f.materialBalance === 0 ? 'cân bằng vật chất' : `${f.materialBalance > 0 ? 'Trắng' : 'Đen'} hơn ${Math.abs(f.materialBalance)} điểm vật chất`;
+  const head = `Giai đoạn: ${PHASE_VI[f.phase] ?? f.phase}; ${bal}; ${colorVi(f.sideToMove)} đi${f.inCheck ? ' (đang bị chiếu)' : ''}${f.openFiles?.length ? `; cột mở: ${list(f.openFiles, 8)}` : ''}.`;
+  return [head, side('Trắng', f.white), side('Đen', f.black)].join('\n');
+}
+
+function line(l: BriefLine, whose: string): string {
+  const pv = (l.pv ?? []).slice(0, 6).join(' ');
+  const facts = l.facts?.length ? ` | dữ kiện: ${l.facts.slice(0, 4).join('; ')}` : '';
+  return `${l.san} (cơ hội thắng của ${whose} sau nước này: ${pct(l.win)}) | biến: ${pv}${facts}`;
+}
+
+function moveFacts(b: MoveBrief): string {
+  const m = b.move;
+  const out: string[] = [];
+  if (m.captured) out.push(`ăn ${PIECE_VI[m.captured] ?? m.captured}`);
+  if (m.isMate) out.push('chiếu hết');
+  else if (m.isCheck) out.push('chiếu');
+  if (m.isCastle) out.push('nhập thành');
+  if (m.promotion) out.push(`phong ${PIECE_VI[m.promotion] ?? m.promotion}`);
+  if (m.developsPiece) out.push('phát triển quân lần đầu');
+  if (m.movedPieceHanging) out.push('quân vừa đi có thể bị ăn lời ở ô mới');
+  if (m.attacks?.length) out.push(`quân vừa đi tấn công: ${list(m.attacks)}`);
+  if (m.isFork) out.push('đòn đôi (bắt đôi)');
+  if (m.movesPieceTwiceInOpening) out.push('đi một quân hai lần trong khai cuộc khi còn quân chưa phát triển');
+  if (m.earlyQueen) out.push('ra hậu sớm');
+  for (const c of m.changes ?? []) out.push(c);
+  return out.length ? out.join('; ') : 'không có gì đặc biệt';
+}
+
+function moveBrief(b: MoveBrief): string {
+  const player = b.mover === b.playerColor;
+  const mover = player ? 'bạn' : 'đối thủ';
+  const replier = player ? 'đối thủ' : 'bạn';
+  const g = b.grade;
+  const out: string[] = [];
+  out.push(`Nước ${b.moveNumber}. Bạn cầm ${colorVi(b.playerColor)}; ${mover} (${colorVi(b.mover)}) vừa đi.`);
+  out.push(`Nước đi: ${b.move.san} (${PIECE_VI[b.move.piece] ?? b.move.piece} ${b.move.from}→${b.move.to}). Xếp loại: ${GRADE_VI[g.grade] ?? g.grade}.`);
+  out.push(`Cơ hội thắng của ${mover}: ${pct(g.winBefore)} (nếu đi nước tốt nhất) → ${pct(g.winAfter)} sau nước này (mất ${Math.round(g.winDrop)} điểm %). Cơ hội thắng của bạn bây giờ: ${pct(b.playerWin)}.`);
+  out.push(`Dữ kiện về nước đi: ${moveFacts(b)}.`);
+  out.push(b.best ? `Nước tốt nhất lẽ ra là: ${line(b.best, mover)}` : 'Đây chính là nước tốt nhất.');
+  if (b.gameOver) {
+    out.push(`VÁN CỜ ĐÃ KẾT THÚC: ${b.gameOver}.`);
+  } else if (b.replies?.length) {
+    if (player) {
+      out.push('Các nước đối thủ có thể đáp (tốt nhất trước):');
+      for (const r of b.replies.slice(0, 3)) out.push(`- ${line(r, replier)}`);
+    } else {
+      out.push('BÍ MẬT — nước đáp tốt nhất của bạn (chỉ để định hướng gợi ý, KHÔNG được nêu ra):');
+      for (const r of b.replies.slice(0, 2)) out.push(`- ${line(r, replier)}`);
+    }
+  }
+  out.push('Thế cờ sau nước đi:');
+  out.push(features(b.featuresAfter));
+  const hints = (b.conceptHints ?? []).filter((id) => CONCEPT_IDS.has(id));
+  if (hints.length) out.push(`Khái niệm bộ phân tích gợi ý: ${hints.join(', ')}.`);
+  out.push(`FEN sau nước đi: ${b.fenAfter}`);
+  return out.join('\n');
+}
+
+function summary(s: GameSummaryInput): string {
+  const out: string[] = [];
+  out.push(`Bạn cầm ${colorVi(s.playerColor)}, đấu bot Elo ${s.botElo}. Kết quả: ${RESULT_VI[s.result] ?? s.result}.`);
+  if (s.endReason) out.push(`Ván kết thúc do: ${s.endReason}.`);
+  out.push(
+    `Độ chính xác: ${Math.round(s.accuracy)}%. ` +
+      (s.estimatedElo > 0
+        ? `Elo ước lượng của ván này: ${Math.round(s.estimatedElo)} (ước lượng thô).`
+        : 'Ván quá ngắn nên chưa ước lượng Elo; đừng nhắc tới Elo.'),
+  );
+  const c = s.counts ?? ({} as Record<Grade, number>);
+  out.push(`Số nước theo loại: ${(Object.keys(GRADE_VI) as Grade[]).map((g) => `${GRADE_VI[g]} ${c[g] ?? 0}`).join(', ')}.`);
+  if (s.keyMoments?.length) {
+    out.push('Các thời điểm then chốt (nước sai nặng nhất):');
+    for (const k of s.keyMoments.slice(0, 6)) {
+      out.push(
+        `- Nước ${k.moveNumber}: ${k.san} — ${GRADE_VI[k.grade] ?? k.grade}, mất ${Math.round(k.winDrop)} điểm % cơ hội thắng${k.bestSan ? `; tốt hơn là ${k.bestSan}` : ''}${k.concepts?.length ? `; khái niệm: ${k.concepts.join(', ')}` : ''}`,
+      );
+    }
+  } else {
+    out.push('Không có sai lầm đáng kể nào.');
+  }
+  out.push(`PGN: ${(s.pgn ?? '').replace(/\s+/g, ' ').slice(0, 2500)}`);
+  return out.join('\n');
+}
+
+/** Whether the reply to this request ends with a `CONCEPTS:` line. */
+export function wantsConcepts(req: CoachRequest): boolean {
+  return req.type === 'move' || req.type === 'explain-more';
+}
+
+export function buildUserMessage(req: CoachRequest): string {
+  switch (req.type) {
+    case 'move':
+      return req.brief.kind === 'player-move'
+        ? `[NƯỚC CỦA BẠN] Dùng mẫu "NƯỚC CỦA BẠN".\n${moveBrief(req.brief)}`
+        : `[NƯỚC CỦA ĐỐI THỦ] Dùng mẫu "NƯỚC CỦA ĐỐI THỦ". Kết thúc bằng dòng "CONCEPTS:" để trống.\n${moveBrief(req.brief)}`;
+    case 'explain-more':
+      return `[GIẢI THÍCH THÊM] Dùng mẫu "GIẢI THÍCH THÊM" cho nước sau.\n${moveBrief(req.brief)}`;
+    case 'hint':
+      return [
+        '[GỢI Ý] Dùng mẫu "GỢI Ý": một câu, không nêu nước đi, không nêu ô.',
+        `Bạn cầm ${colorVi(req.playerColor)} và đang đến lượt.`,
+        `BÍ MẬT — nước tốt nhất: ${line(req.best, 'bạn')}`,
+        'Thế cờ hiện tại:',
+        features(req.features),
+        `FEN: ${req.fen}`,
+      ].join('\n');
+    case 'ask':
+      return [
+        '[CÂU HỎI] Dùng mẫu "CÂU HỎI".',
+        `Bạn cầm ${colorVi(req.playerColor)}. Câu hỏi của người chơi: "${String(req.question).slice(0, 500)}"`,
+        `Các biến tốt nhất cho bên đang đi (${colorVi(req.features.sideToMove)}):`,
+        ...(req.lines ?? []).slice(0, 4).map((l) => `- ${line(l, colorVi(req.features.sideToMove))}`),
+        'Thế cờ hiện tại:',
+        features(req.features),
+        `FEN: ${req.fen}`,
+      ].join('\n');
+    case 'summary':
+      return `[TỔNG KẾT VÁN] Dùng mẫu "TỔNG KẾT VÁN".\n${summary(req.summary)}`;
+  }
+}
+
+/** Splits a finished reply into the visible text and the concept ids of its `CONCEPTS:` line. */
+export function parseReply(raw: string): { text: string; concepts: string[] } {
+  const m = raw.match(/\n?[ \t]*\**CONCEPTS\**[ \t]*:[^\n]*\s*$/i);
+  if (!m || m.index === undefined) return { text: raw.trim(), concepts: [] };
+  const ids = m[0]
+    .slice(m[0].indexOf(':') + 1)
+    .split(/[,\s]+/)
+    .map((s) => s.replace(/[`*.]/g, '').trim())
+    .filter((s) => CONCEPT_IDS.has(s));
+  return { text: raw.slice(0, m.index).trim(), concepts: [...new Set(ids)].slice(0, 2) };
+}
+
+/**
+ * Turns the growing raw reply into the part that is safe to show: never the `CONCEPTS:` line,
+ * nor a last line that may still become it, nor trailing whitespace.
+ */
+export function visiblePart(raw: string): string {
+  const at = raw.search(/(^|\n)[ \t]*\**CONCEPTS/i);
+  let text = at >= 0 ? raw.slice(0, at) : raw;
+  if (at < 0) {
+    const nl = text.lastIndexOf('\n');
+    const tail = text.slice(nl + 1).replace(/[\s*]/g, '').toUpperCase();
+    if (tail.length > 0 && 'CONCEPTS:'.startsWith(tail)) text = text.slice(0, nl + 1);
+  }
+  return text.replace(/\s+$/, '');
+}

@@ -1,0 +1,282 @@
+import { useEffect, useRef, type ReactNode } from 'react';
+import type { Grade, MoveBrief } from '../core/types.ts';
+import { GRADE_INFO } from '../core/grade.ts';
+import { allowedSans } from '../core/brief.ts';
+import { conceptById } from '../core/concepts.ts';
+
+export type StreamState = 'idle' | 'streaming' | 'done' | 'error';
+
+export interface MoveRecord {
+  ply: number;
+  color: 'w' | 'b';
+  isPlayer: boolean;
+  san: string;
+  uci: string;
+  fenBefore: string;
+  fenAfter: string;
+  /** UCI of the engine's best move before this move (for the arrow). */
+  bestUci: string | null;
+  brief: MoveBrief | null;
+  coachText: string;
+  coachState: StreamState;
+  coachError: string | null;
+  moreText: string;
+  moreState: StreamState;
+  concepts: string[];
+}
+
+export type FeedItem =
+  | { id: number; kind: 'move'; ply: number }
+  | { id: number; kind: 'qa'; question: string; text: string; state: StreamState }
+  | { id: number; kind: 'hint'; level: number; text: string; state: StreamState }
+  | { id: number; kind: 'summary'; text: string; state: StreamState; stats: SummaryStats };
+
+export interface SummaryStats {
+  resultText: string;
+  accuracy: number;
+  /** Null when the game was too short to say anything. */
+  estimatedElo: number | null;
+  counts: Record<Grade, number>;
+}
+
+const SAN_RE = /(?:O-O(?:-O)?|[KQRBN][a-h]?[1-8]?x?[a-h][1-8]|[a-h]x[a-h][1-8](?:=[QRBN])?)[+#]?/g;
+
+export function stripConcepts(text: string): string {
+  return text.replace(/\n?\s*CONCEPTS:[^\n]*\s*$/i, '').trimEnd();
+}
+
+/** Marks piece moves and captures the engine brief never mentioned. */
+function withMoveCheck(text: string, allowed: Set<string> | null, key: string): ReactNode[] {
+  if (!allowed) return [text];
+  const out: ReactNode[] = [];
+  let last = 0;
+  for (const m of text.matchAll(SAN_RE)) {
+    const san = m[0];
+    const bare = san.replace(/[+#]$/, '');
+    if (allowed.has(san) || allowed.has(bare)) continue;
+    out.push(text.slice(last, m.index));
+    out.push(
+      <span key={`${key}-${m.index}`} className="unverified" title="Nước này không có trong dữ liệu engine — chưa được kiểm chứng">
+        {san}
+      </span>,
+    );
+    last = m.index + san.length;
+  }
+  out.push(text.slice(last));
+  return out;
+}
+
+function inline(text: string, allowed: Set<string> | null, key: string): ReactNode[] {
+  const parts = text.split(/(\*\*[^*]+\*\*)/g);
+  return parts.flatMap((p, i): ReactNode[] => {
+    if (p.startsWith('**') && p.endsWith('**') && p.length > 4) {
+      const inner = p.slice(2, -2);
+      const isLabel = /:$/.test(inner);
+      return [
+        <strong key={`${key}-b${i}`} className={isLabel ? 'label' : 'mv'}>
+          {withMoveCheck(inner, allowed, `${key}-b${i}`)}
+        </strong>,
+      ];
+    }
+    return withMoveCheck(p, allowed, `${key}-t${i}`);
+  });
+}
+
+export function CoachText({ text, allowed, streaming }: { text: string; allowed: Set<string> | null; streaming: boolean }) {
+  const lines = stripConcepts(text).split('\n');
+  const blocks: ReactNode[] = [];
+  let list: ReactNode[] = [];
+  const flush = () => {
+    if (list.length) blocks.push(<ul key={`ul${blocks.length}`}>{list}</ul>);
+    list = [];
+  };
+  lines.forEach((raw, i) => {
+    const line = raw.trim();
+    if (!line) return;
+    if (/^[-•*]\s+/.test(line)) {
+      list.push(<li key={i}>{inline(line.replace(/^[-•*]\s+/, ''), allowed, `l${i}`)}</li>);
+    } else {
+      flush();
+      blocks.push(<p key={i}>{inline(line, allowed, `p${i}`)}</p>);
+    }
+  });
+  flush();
+  return (
+    <div className="coach-text">
+      {blocks}
+      {streaming && <span className="caret" />}
+    </div>
+  );
+}
+
+function GradeBadge({ grade }: { grade: Grade }) {
+  const g = GRADE_INFO[grade];
+  return (
+    <span className={`grade-badge grade-${grade}`} style={{ background: g.color }}>
+      <span className="grade-symbol">{g.symbol}</span>
+      {g.label}
+    </span>
+  );
+}
+
+function MoveCard({
+  rec,
+  latest,
+  canExplain,
+  onExplainMore,
+  onView,
+}: {
+  rec: MoveRecord;
+  latest: boolean;
+  canExplain: boolean;
+  onExplainMore: (ply: number) => void;
+  onView: (ply: number) => void;
+}) {
+  const b = rec.brief;
+  const allowed = b ? allowedSans(b) : null;
+  const moveNo = Math.floor(rec.ply / 2) + 1;
+  const title = `${moveNo}${rec.color === 'w' ? '.' : '…'} ${rec.san}`;
+  return (
+    <div className={`card move-card ${rec.isPlayer ? 'mine' : 'theirs'} ${latest ? 'latest' : ''}`}>
+      <div className="card-head">
+        <button className="move-title" onClick={() => onView(rec.ply)} title="Xem thế cờ này trên bàn">
+          <span className="who">{rec.isPlayer ? 'Bạn' : 'Đối thủ'}</span>
+          <span className="san">{title}</span>
+        </button>
+        {b ? <GradeBadge grade={b.grade.grade} /> : <span className="pending">Đang chấm…</span>}
+      </div>
+      {b && (
+        <div className="card-meta">
+          <span>
+            Cơ hội thắng của {rec.isPlayer ? 'bạn' : 'đối thủ'}: {Math.round(b.grade.winBefore)}% → <b>{Math.round(b.grade.winAfter)}%</b>
+          </span>
+          {rec.isPlayer && b.best && (
+            <span className="best">
+              Tốt hơn: <b>{b.best.san}</b>
+            </span>
+          )}
+        </div>
+      )}
+      {rec.coachError && <div className="error">{rec.coachError}</div>}
+      {(rec.coachText || rec.coachState === 'streaming') && (
+        <CoachText text={rec.coachText} allowed={allowed} streaming={rec.coachState === 'streaming'} />
+      )}
+      {rec.concepts.length > 0 && (
+        <div className="concepts">
+          {rec.concepts.map((id) => {
+            const c = conceptById(id);
+            return c ? (
+              <span key={id} className="concept" title={c.principle}>
+                {c.name}
+              </span>
+            ) : null;
+          })}
+        </div>
+      )}
+      {(rec.moreText || rec.moreState === 'streaming') && (
+        <div className="more">
+          <CoachText text={rec.moreText} allowed={allowed} streaming={rec.moreState === 'streaming'} />
+        </div>
+      )}
+      {canExplain && b && rec.coachState === 'done' && rec.moreState === 'idle' && (
+        <button className="link" onClick={() => onExplainMore(rec.ply)}>
+          Giải thích thêm
+        </button>
+      )}
+    </div>
+  );
+}
+
+const COUNT_ORDER: Grade[] = ['brilliant', 'best', 'excellent', 'good', 'inaccuracy', 'mistake', 'blunder'];
+
+export function CoachPanel({
+  feed,
+  records,
+  canExplain,
+  onExplainMore,
+  onView,
+}: {
+  feed: FeedItem[];
+  records: MoveRecord[];
+  canExplain: boolean;
+  onExplainMore: (ply: number) => void;
+  onView: (ply: number) => void;
+}) {
+  const end = useRef<HTMLDivElement>(null);
+  const sig = feed.length + ':' + records.map((r) => r.coachText.length + r.moreText.length).join(',') + feed.map((f) => ('text' in f ? f.text.length : 0)).join(',');
+  useEffect(() => {
+    end.current?.scrollIntoView({ block: 'end', behavior: 'smooth' });
+  }, [sig]);
+
+  const lastMoveId = [...feed].reverse().find((f) => f.kind === 'move')?.id;
+
+  return (
+    <div className="feed">
+      {feed.length === 0 && (
+        <div className="empty">
+          Hãy đi nước đầu tiên. Mỗi nước của bạn sẽ được chấm và giải thích ở đây, kèm các nước đối thủ có thể đáp lại.
+        </div>
+      )}
+      {feed.map((item) => {
+        if (item.kind === 'move') {
+          const rec = records[item.ply];
+          if (!rec) return null;
+          return (
+            <MoveCard
+              key={item.id}
+              rec={rec}
+              latest={item.id === lastMoveId}
+              canExplain={canExplain}
+              onExplainMore={onExplainMore}
+              onView={onView}
+            />
+          );
+        }
+        if (item.kind === 'qa') {
+          return (
+            <div key={item.id} className="card qa-card">
+              <div className="question">{item.question}</div>
+              <CoachText text={item.text} allowed={null} streaming={item.state === 'streaming'} />
+            </div>
+          );
+        }
+        if (item.kind === 'hint') {
+          return (
+            <div key={item.id} className="card hint-card">
+              <div className="card-head">
+                <span className="who">Gợi ý {item.level}/4</span>
+              </div>
+              <CoachText text={item.text} allowed={null} streaming={item.state === 'streaming'} />
+            </div>
+          );
+        }
+        return (
+          <div key={item.id} className="card summary-card">
+            <div className="summary-title">{item.stats.resultText}</div>
+            <div className="summary-stats">
+              <div>
+                <div className="num">{Math.round(item.stats.accuracy)}%</div>
+                <div className="cap">Độ chính xác</div>
+              </div>
+              <div>
+                <div className="num" title={item.stats.estimatedElo === null ? 'Ván quá ngắn để ước lượng (cần ít nhất 10 nước của bạn)' : undefined}>
+                  {item.stats.estimatedElo === null ? '—' : `~${item.stats.estimatedElo}`}
+                </div>
+                <div className="cap">Elo ước lượng ván này</div>
+              </div>
+            </div>
+            <div className="summary-counts">
+              {COUNT_ORDER.filter((g) => item.stats.counts[g] > 0).map((g) => (
+                <span key={g} className="count" style={{ borderColor: GRADE_INFO[g].color }}>
+                  <b style={{ color: GRADE_INFO[g].color }}>{item.stats.counts[g]}</b> {GRADE_INFO[g].label}
+                </span>
+              ))}
+            </div>
+            <CoachText text={item.text} allowed={null} streaming={item.state === 'streaming'} />
+          </div>
+        );
+      })}
+      <div ref={end} />
+    </div>
+  );
+}
