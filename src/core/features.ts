@@ -418,6 +418,18 @@ export function isSacrifice(fenBefore: string, uci: string): boolean {
 }
 
 /** Short Vietnamese facts about a candidate move, for BriefLine.facts. */
+/** The same position with `color` to move (no en passant), or null when that is illegal (e.g. the other king is in check). */
+function sameSideToMove(fen: string, color: Color): Chess | null {
+  const parts = fen.split(' ');
+  parts[1] = color;
+  parts[3] = '-';
+  try {
+    return new Chess(parts.join(' '));
+  } catch {
+    return null;
+  }
+}
+
 export function describeLineFacts(fen: string, uci: string): string[] {
   const chess = new Chess(fen);
   const boardBefore = readBoard(chess);
@@ -438,7 +450,7 @@ export function describeLineFacts(fen: string, uci: string): string[] {
   if (move.captured) {
     const capSquare = move.isEnPassant() ? move.to[0] + move.from[1] : move.to;
     const defended = attackersOf(chess, move.to, other(mover)).length > 0;
-    out.push(`ăn ${viPiece(move.captured, capSquare)}${defended ? ' (đối thủ ăn lại được)' : ' (không bị ăn lại)'}`);
+    out.push(`ăn ${viPiece(move.captured, capSquare)}${defended ? ' (bên kia ăn lại được)' : ' (không bị ăn lại)'}`);
   }
   if (move.promotion) out.push(`phong cấp thành ${PIECE_NAME_VI[move.promotion]}`);
   if (MINOR_HOME[mover][move.from] === move.piece) out.push(`phát triển ${PIECE_NAME_VI[move.piece]} ra ${move.to}`);
@@ -456,5 +468,31 @@ export function describeLineFacts(fen: string, uci: string): string[] {
   if (move.piece === 'r' && openFilesOf(board).includes(move.to[0]) && move.from[0] !== move.to[0]) {
     out.push(`đưa Xe vào cột mở ${move.to[0]}`);
   }
+
+  // Pawns are left out of `attacksFrom`; a loose pawn the moved piece now hits is still worth saying.
+  const loosePawns: string[] = [];
+  for (const [square, piece] of board) {
+    if (piece.color === mover || piece.type !== 'p') continue;
+    if (attackersOf(chess, square, mover).includes(move.to) && isHangingAt(chess, board, square)) loosePawns.push(viPiece('p', square));
+  }
+  if (loosePawns.length && !isFork) out.push(`tấn công ${loosePawns.slice(0, 2).join(', ')} chưa được bảo vệ`);
+
+  // Quiet purposes: pieces that were loose before and are guarded now, and lines the move opened.
+  const before = new Chess(fen);
+  const saved: string[] = [];
+  const opened: string[] = [];
+  const afterAsMover = sameSideToMove(chess.fen(), mover);
+  for (const [square, piece] of boardBefore) {
+    if (piece.color !== mover || square === move.from || piece.type === 'k') continue;
+    if (!board.has(square)) continue;
+    if (isHangingAt(before, boardBefore, square) && !isHangingAt(chess, board, square)) saved.push(viPiece(piece.type, square));
+    if ((piece.type === 'b' || piece.type === 'q' || piece.type === 'r') && afterAsMover) {
+      const was = before.moves({ square: square as never, verbose: true }).length;
+      const now = afterAsMover.moves({ square: square as never, verbose: true }).length;
+      if (was === 0 && now > 0 && piece.type !== 'r') opened.push(viPiece(piece.type, square));
+    }
+  }
+  if (saved.length) out.push(`bảo vệ ${saved.slice(0, 2).join(', ')}`);
+  if (opened.length && !move.isKingsideCastle() && !move.isQueensideCastle()) out.push(`mở đường cho ${opened.slice(0, 2).join(', ')}`);
   return out;
 }

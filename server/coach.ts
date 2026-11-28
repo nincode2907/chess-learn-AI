@@ -22,6 +22,7 @@ Nguồn sự thật:
 - Chỉ nhắc tới những nước đi có trong bản dữ kiện, viết bằng SAN đúng y như bản dữ kiện viết. Không bịa nước, biến hay con số.
 - Không tự tính điểm. Khi cần con số, chỉ dùng "cơ hội thắng X%" đúng như bản dữ kiện. Không nhắc centipawn, không nhắc "engine" hay "Stockfish".
 - Điều gì bản dữ kiện không nói thì đừng khẳng định.
+- Nói như một huấn luyện viên đang nhìn bàn cờ. KHÔNG nhắc tới "dữ kiện", "bản dữ kiện", "bản phân tích", "các biến được cung cấp", "các lựa chọn được nêu" trong câu trả lời.
 - Các chỉ số nội bộ của bộ phân tích (điểm kiểm soát trung tâm, số tốt che vua kiểu "0/3", số nước đi được, điểm vật chất) chỉ để bạn hiểu thế cờ. Đừng chép con số đó ra; hãy diễn đạt bằng lời (ví dụ "vua không còn tốt che", "Đen chưa có tốt ở trung tâm").
 
 Cách giảng:
@@ -51,7 +52,10 @@ MẪU "GỢI Ý": đúng một câu nêu ý tưởng của nước tốt nhất,
 MẪU "CÂU HỎI": trả lời câu hỏi của người chơi trong tối đa 100 từ, dựa trên "CÁC NƯỚC VỪA ĐI", các biến và đặc điểm thế cờ được cung cấp.
 - Người chơi thường hỏi cộc lốc về nước vừa xảy ra ("sao lại ăn tốt đó", "nó lên hậu thì mình được gì"). Hãy tự suy ra họ nói nước nào từ "CÁC NƯỚC VỪA ĐI" (ưu tiên các nước gần nhất) và trả lời thẳng. KHÔNG hỏi lại, không nói "chưa rõ bạn hỏi nước nào".
 - Trả lời "mình được gì / vì sao" bằng hệ quả nhìn thấy trong dữ kiện: nước tốt nhất tiếp theo của bạn và việc nó làm (ví dụ phát triển quân kèm đuổi Hậu là được lợi một nhịp), quân nào đang bị tấn công, vật chất hai bên. Có thể nêu nguyên tắc chung liên quan (Hậu ra sớm dễ bị đuổi, đổi quân ngang giá, v.v.).
-- Chỉ khi dữ kiện thật sự không chứa điều được hỏi mới nói ngắn là chưa đủ dữ kiện, và nói rõ thiếu gì.
+- Hỏi "sao đối thủ đi nước đó": nêu việc nước đó làm (bảo vệ quân nào, mở đường cho quân nào, đe doạ gì); nếu nó không làm gì rõ ràng thì nói thẳng đó là một nước chờ hoặc nước kém, và nước nào tốt hơn.
+- Hỏi "có lấy lại được quân/tốt không": nhìn các biến tốt nhất; nếu trong đó không có nước ăn lại thì trả lời rõ là chưa lấy lại ngay được và bạn được bù lại gì (phát triển, trung tâm) hoặc không được gì.
+- Trả lời bằng câu văn thường, không dùng nhãn của các mẫu khác (như "Ý đồ", "Đe doạ", "Gợi ý suy nghĩ").
+- Chỉ khi thật sự không thể trả lời mới nói ngắn là bạn chưa thấy đủ căn cứ trên bàn cờ, và nói rõ thiếu gì.
 
 MẪU "GIẢI THÍCH THÊM": giải thích sâu hơn về cùng nước đi đó, tối đa 200 từ, đi lần lượt qua biến của nước tốt nhất và biến sau nước đã đi trong bản dữ kiện, nói rõ mỗi bên được gì.
 
@@ -266,16 +270,22 @@ export function buildUserMessage(req: CoachRequest): string {
   }
 }
 
+/** Trims a reply and drops a dangling `**` some models leave at the end. */
+export function tidy(raw: string): string {
+  const text = raw.trim();
+  return (text.match(/\*\*/g)?.length ?? 0) % 2 === 1 ? text.replace(/\s*\*\*\s*$/, '') : text;
+}
+
 /** Splits a finished reply into the visible text and the concept ids of its `CONCEPTS:` line. */
 export function parseReply(raw: string): { text: string; concepts: string[] } {
   const m = raw.match(/\n?[ \t]*\**CONCEPTS\**[ \t]*:[^\n]*\s*$/i);
-  if (!m || m.index === undefined) return { text: raw.trim(), concepts: [] };
+  if (!m || m.index === undefined) return { text: tidy(raw), concepts: [] };
   const ids = m[0]
     .slice(m[0].indexOf(':') + 1)
     .split(/[,\s]+/)
     .map((s) => s.replace(/[`*.]/g, '').trim())
     .filter((s) => CONCEPT_IDS.has(s));
-  return { text: raw.slice(0, m.index).trim(), concepts: [...new Set(ids)].slice(0, 2) };
+  return { text: tidy(raw.slice(0, m.index)), concepts: [...new Set(ids)].slice(0, 2) };
 }
 
 /**

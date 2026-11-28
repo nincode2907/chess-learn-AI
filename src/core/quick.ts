@@ -44,7 +44,8 @@ export function quickNote(brief: MoveBrief): string {
     if (isBad(g)) {
       out.push(`${BAD[g]}: mất khoảng **${Math.round(grade.winDrop)}%** cơ hội thắng.`);
       const reply = replies[0];
-      if (move.movedPieceHanging) out.push(`${PIECE_NAME_VI[move.promotion ?? move.piece]} ở ${move.to} có thể bị ăn.`);
+      const taken = !!reply && reply.san.replace(/[+#]/g, '').endsWith(`x${move.to}`);
+      if (move.movedPieceHanging && !taken) out.push(`${PIECE_NAME_VI[move.promotion ?? move.piece]} ở ${move.to} có thể bị ăn.`);
       else if (own.hanging.length) out.push(`Quân của bạn ở ${squares(own.hanging)} đang không được bảo vệ đủ.`);
       if (reply && reply.facts.length) out.push(`Đối thủ có **${reply.san}**: ${facts(reply.facts)}.`);
       else if (reply) out.push(`Đối thủ trả lời mạnh nhất bằng **${reply.san}**.`);

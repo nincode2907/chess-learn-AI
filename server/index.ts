@@ -1,7 +1,7 @@
 // Local-only HTTP server: the coach (SSE), saved games and the player's profile.
 import { createServer } from 'node:http';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { GUIDE_PROMPT, SYSTEM_PROMPT, buildUserMessage, parseReply, visiblePart, wantsConcepts } from './coach.ts';
+import { GUIDE_PROMPT, SYSTEM_PROMPT, buildUserMessage, parseReply, tidy, visiblePart, wantsConcepts } from './coach.ts';
 import { closeDb, getDrills, getGame, getProfile, listGames, recordDrillResult, saveGame } from './db.ts';
 import { ClaudeProvider, CodexProvider, createProviders, onPath } from './providers.ts';
 import type { CoachEvent, CoachRequest, ProviderStatus, SavedGame } from '../src/core/types.ts';
@@ -143,7 +143,7 @@ async function coach(req: IncomingMessage, res: ServerResponse): Promise<void> {
 
   try {
     const full = await providers[body.provider].send(body.sessionId, body.model, body.type === 'guide' ? GUIDE_PROMPT : SYSTEM_PROMPT, message, onDelta, abort.signal);
-    const parsed = hide ? parseReply(full) : { text: full.trim(), concepts: [] };
+    const parsed = hide ? parseReply(full) : { text: tidy(full), concepts: [] };
     emit({ type: 'done', text: parsed.text, concepts: parsed.concepts });
   } catch (err) {
     if (!abort.signal.aborted) emit({ type: 'error', message: err instanceof Error ? err.message : 'Lỗi không rõ.' });
