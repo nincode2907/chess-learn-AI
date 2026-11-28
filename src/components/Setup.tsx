@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { LEVELS } from '../core/bot.ts';
+import { sharedMaia } from '../core/maia.ts';
 import { conceptById } from '../core/concepts.ts';
 import { getDrills, getProfile, getProviders } from '../api.ts';
 import type { DrillQueue, Profile, ProviderId, ProviderStatus } from '../core/types.ts';
@@ -10,10 +11,12 @@ export interface Settings {
   mode: 'learn' | 'exam';
   provider: ProviderId;
   model: string;
+  /** Sidebar analysis: short logic-built notes, or the AI coach on every move. */
+  detail: 'brief' | 'deep';
 }
 
 const KEY = 'chess-learn-ai.settings';
-const DEFAULTS: Settings = { color: 'w', level: 3, mode: 'learn', provider: 'claude', model: 'sonnet' };
+const DEFAULTS: Settings = { color: 'w', level: 1, mode: 'learn', provider: 'claude', model: 'sonnet', detail: 'brief' };
 
 export function loadSettings(): Settings {
   try {
@@ -49,11 +52,13 @@ export function Setup({
   const [providers, setProviders] = useState<ProviderStatus[] | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [serverDown, setServerDown] = useState(false);
+  const [maiaDown, setMaiaDown] = useState(false);
 
   useEffect(() => {
     getProviders().then(setProviders, () => setServerDown(true));
     getProfile().then(setProfile, () => undefined);
     getDrills(1).then(setDrills, () => undefined);
+    void sharedMaia().ready.then((ok) => setMaiaDown(!ok));
   }, []);
 
   const current = providers?.find((p) => p.id === s.provider);
@@ -74,7 +79,10 @@ export function Setup({
             </button>
           ))}
         </div>
-        <p className="note">Elo của level 1–5 là ước lượng: Stockfish chỉ giới hạn sức chính thức từ khoảng 1320 trở lên.</p>
+        <p className="note">
+          Level 1–4 (800–1700) đánh như người thật nhờ Maia-3, mạng học từ ván của người chơi ở đúng mức Elo đó. Level 5–9 là Stockfish.
+          {maiaDown && ' Chưa nạp được Maia nên level 1–4 đang tạm dùng Stockfish — chạy `npm run setup` rồi tải lại trang.'}
+        </p>
 
         <div className="setup-row">
           <div>

@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useMemo, useRef, type ReactNode }
 import type { Grade, MoveBrief } from '../core/types.ts';
 import { GRADE_INFO } from '../core/grade.ts';
 import { allowedSans } from '../core/brief.ts';
+import { quickNote } from '../core/quick.ts';
 import { conceptById } from '../core/concepts.ts';
 import { refsFromBrief, refsFromFen, resolveToken, type Resolved, type TextRefs } from '../core/refs.ts';
 import type { Arrow } from './Board.tsx';
@@ -179,18 +180,25 @@ function MoveCard({
   rec,
   latest,
   canExplain,
+  detail,
+  onExplain,
   onExplainMore,
   onView,
 }: {
   rec: MoveRecord;
   latest: boolean;
   canExplain: boolean;
+  detail: 'brief' | 'deep';
+  onExplain: (ply: number) => void;
   onExplainMore: (ply: number) => void;
   onView: (ply: number) => void;
 }) {
   const b = rec.brief;
   const allowed = useMemo(() => (b ? allowedSans(b) : null), [b]);
   const refs = useMemo(() => (b ? refsFromBrief(b) : null), [b]);
+  const hasCoach = !!rec.coachText || rec.coachState === 'streaming';
+  // The logic-built note: always in "Sơ lược", and in "Chuyên sâu" for moves the coach never covered.
+  const quick = useMemo(() => (b && (detail === 'brief' || !hasCoach) ? quickNote(b) : ''), [b, detail, hasCoach]);
   const moveNo = Math.floor(rec.ply / 2) + 1;
   const title = `${moveNo}${rec.color === 'w' ? '.' : '…'} ${rec.san}`;
   return (
@@ -207,11 +215,16 @@ function MoveCard({
           <span>
             Cơ hội thắng của {rec.isPlayer ? 'bạn' : 'đối thủ'}: {Math.round(b.grade.winBefore)}% → <b>{Math.round(b.grade.winAfter)}%</b>
           </span>
-          {rec.isPlayer && b.best && (
+          {rec.isPlayer && b.best && !quick && (
             <span className="best">
               Tốt hơn: <b>{b.best.san}</b>
             </span>
           )}
+        </div>
+      )}
+      {quick && (
+        <div className="quick">
+          <CoachText text={quick} allowed={null} refs={refs} streaming={false} />
         </div>
       )}
       {rec.coachError && <div className="error">{rec.coachError}</div>}
@@ -235,6 +248,11 @@ function MoveCard({
           <CoachText text={rec.moreText} allowed={allowed} refs={refs} streaming={rec.moreState === 'streaming'} />
         </div>
       )}
+      {canExplain && b && !b.gameOver && (rec.coachState === 'idle' || rec.coachState === 'error') && (
+        <button className="link" onClick={() => onExplain(rec.ply)}>
+          Giải thích bằng AI
+        </button>
+      )}
       {canExplain && b && rec.coachState === 'done' && rec.moreState === 'idle' && (
         <button className="link" onClick={() => onExplainMore(rec.ply)}>
           Giải thích thêm
@@ -250,12 +268,16 @@ export function CoachPanel({
   feed,
   records,
   canExplain,
+  detail,
+  onExplain,
   onExplainMore,
   onView,
 }: {
   feed: FeedItem[];
   records: MoveRecord[];
   canExplain: boolean;
+  detail: 'brief' | 'deep';
+  onExplain: (ply: number) => void;
   onExplainMore: (ply: number) => void;
   onView: (ply: number) => void;
 }) {
@@ -271,7 +293,7 @@ export function CoachPanel({
     <div className="feed">
       {feed.length === 0 && (
         <div className="empty">
-          Hãy đi nước đầu tiên. Mỗi nước của bạn sẽ được chấm và giải thích ở đây, kèm các nước đối thủ có thể đáp lại.
+          Hãy đi nước đầu tiên. Mỗi nước của bạn sẽ được chấm và nhận xét ở đây. Đổi Sơ lược / Chuyên sâu ở góc trên để chọn mức phân tích.
         </div>
       )}
       {feed.map((item) => {
@@ -284,6 +306,8 @@ export function CoachPanel({
               rec={rec}
               latest={item.id === lastMoveId}
               canExplain={canExplain}
+              detail={detail}
+              onExplain={onExplain}
               onExplainMore={onExplainMore}
               onView={onView}
             />

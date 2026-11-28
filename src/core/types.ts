@@ -185,7 +185,8 @@ export type CoachRequest = {
   /** Provider-specific model name, e.g. "sonnet", "opus", "haiku" for claude. Empty = default. */
   model: string;
 } & (
-  | { type: 'move'; brief: MoveBrief }
+  /** `short`: one or two sentences instead of the full template ("Sơ lược" mode). */
+  | { type: 'move'; brief: MoveBrief; short?: boolean }
   | { type: 'hint'; fen: string; playerColor: Color; best: BriefLine; features: PositionFeatures }
   | { type: 'ask'; question: string; fen: string; playerColor: Color; lines: BriefLine[]; features: PositionFeatures }
   | { type: 'explain-more'; brief: MoveBrief }

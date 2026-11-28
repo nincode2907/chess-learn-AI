@@ -602,3 +602,20 @@ button.big.secondary .due { margin-left: 10px; padding: 2px 9px; border-radius: 
   background: none; border: none; border-radius: 6px; padding: 5px 6px; color: inherit; font-size: inherit; text-align: left;
 }
 .recent-game:hover { background: var(--panel-3); }
+
+/* ---- sidebar head: analysis detail switch ---- */
+.side-head {
+  flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 9px 12px 9px 16px; border-bottom: 1px solid var(--line);
+  color: var(--muted); font-size: 12.5px; letter-spacing: .06em; text-transform: uppercase;
+}
+.detail-switch { display: flex; padding: 2px; border: 1px solid var(--line); border-radius: 9px; background: #0003; }
+.detail-switch button {
+  padding: 4px 12px; border: none; border-radius: 7px; background: none;
+  color: var(--muted); font-size: 13px; letter-spacing: 0; text-transform: none;
+}
+.detail-switch button:hover:not(.selected) { background: none; color: var(--text); }
+.detail-switch button.selected { background: var(--brass); color: var(--brass-ink); font-weight: 600; }
+.quick .coach-text { font-size: 14.5px; line-height: 1.55; }
+.quick .coach-text p { margin: 4px 0; }
+.quick + .coach-text { margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--line); }

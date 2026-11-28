@@ -1,3 +1,5 @@
 node_modules
 dist
 data/*.db*
+public/engine/ort
+public/engine/*.onnx*

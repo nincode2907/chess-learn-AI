@@ -7,6 +7,8 @@ import { Drills } from './components/Drills.tsx';
 import { Setup, loadSettings, saveSettings, type Settings } from './components/Setup.tsx';
 import { sharedEngine, type Engine } from './core/engine.ts';
 import { chooseBotMove, levelByNumber } from './core/bot.ts';
+import { quickNote, wantsAutoCoach } from './core/quick.ts';
+import { sharedMaia } from './core/maia.ts';
 import { buildMoveBrief, toBriefLine } from './core/brief.ts';
 import { analyzePosition } from './core/features.ts';
 import { GRADE_INFO, emptyCounts, estimateElo, gameAccuracy } from './core/grade.ts';
@@ -93,6 +95,7 @@ export default function App() {
   // The engines live for the whole page: a search in flight must survive re-renders and hot reloads.
   if (!analysis.current) analysis.current = sharedEngine('analysis');
   if (!botEngine.current) botEngine.current = sharedEngine('bot');
+  sharedMaia(); // starts loading the human-like bot model
 
   // ---- helpers -------------------------------------------------------------------------------
 
@@ -166,13 +169,16 @@ export default function App() {
     [update],
   );
 
+  /** `auto`: called right after a move, so "Sơ lược" mode decides whether the AI speaks at all. */
   const coachMove = useCallback(
-    (ply: number) => {
+    (ply: number, auto = false) => {
       const rec = gameRef.current.records[ply];
       if (!rec?.brief) return;
+      const short = auto && settingsRef.current.detail === 'brief';
+      if (short && !wantsAutoCoach(rec.brief)) return;
       patchRecord(ply, { coachState: 'streaming', coachText: '', coachError: null });
       void runCoach(
-        { type: 'move', brief: rec.brief },
+        { type: 'move', brief: rec.brief, short },
         (text) => patchRecord(ply, { coachText: text }),
         (r) => patchRecord(ply, { coachText: r.text, coachState: r.error ? 'error' : 'done', coachError: r.error, concepts: r.concepts }),
       );
@@ -262,7 +268,8 @@ export default function App() {
             winDrop: r.brief?.grade.winDrop ?? null,
             bestSan: r.brief?.best?.san ?? null,
             bestUci: r.brief?.best ? r.bestUci : null,
-            coachText: stripConcepts(r.coachText),
+            // In "Sơ lược" mode the logic-built note is what the player read, so it is saved too.
+            coachText: [r.brief && (settingsRef.current.detail === 'brief' || !r.coachText) ? quickNote(r.brief) : '', stripConcepts(r.coachText)].filter(Boolean).join('\n\n'),
             concepts: r.concepts,
           })),
         }).then(
@@ -317,7 +324,7 @@ export default function App() {
     const level = levelByNumber(settingsRef.current.level);
     let evalBefore = botEval.current?.fen === fenBefore ? botEval.current : null;
     const [uci] = await Promise.all([
-      chooseBotMove(botEngine.current!, fenBefore, level),
+      chooseBotMove(botEngine.current!, fenBefore, level, sharedMaia()),
       new Promise((r) => setTimeout(r, 450)),
     ]);
     if (t !== token.current) return;
@@ -369,7 +376,7 @@ export default function App() {
     });
     patchRecord(ply, { brief, bestUci: evalBefore.lines[0]?.uci ?? null });
     // Only comment on the bot's move if the player has not already answered it.
-    if (!exam && gameRef.current.records.length === ply + 1) coachMove(ply);
+    if (!exam && gameRef.current.records.length === ply + 1) coachMove(ply, true);
     if (over) void finishGame(false);
   }, [coachMove, finishGame, patchRecord, setPlayerEval, update]);
 
@@ -442,7 +449,7 @@ export default function App() {
       if (!exam) {
         if (brief.grade.grade === 'blunder' || brief.grade.grade === 'mistake') playSound('mistake');
         else if (brief.grade.grade === 'brilliant') playSound('brilliant');
-        coachMove(ply);
+        coachMove(ply, true);
       }
       if (over) {
         void finishGame(false);
@@ -591,6 +598,13 @@ export default function App() {
     },
     [patchRecord, runCoach],
   );
+
+  const setDetail = useCallback((detail: 'brief' | 'deep') => {
+    const next = { ...settingsRef.current, detail };
+    settingsRef.current = next;
+    setSettings(next);
+    saveSettings(next);
+  }, []);
 
   // ---- game lifecycle ------------------------------------------------------------------------
 
@@ -831,6 +845,19 @@ export default function App() {
         </section>
 
         <aside className="sidebar">
+          {!(exam && game.phase !== 'over') && (
+            <div className="side-head">
+              <span>Phân tích</span>
+              <div className="detail-switch" role="group" aria-label="Mức phân tích">
+                <button className={settings.detail === 'brief' ? 'selected' : ''} onClick={() => setDetail('brief')} title="Nhận xét ngắn, hiện ngay; AI chỉ nói thêm ở nước sai lầm hoặc thiên tài">
+                  Sơ lược
+                </button>
+                <button className={settings.detail === 'deep' ? 'selected' : ''} onClick={() => setDetail('deep')} title="Coach AI giải thích từng nước">
+                  Chuyên sâu
+                </button>
+              </div>
+            </div>
+          )}
           {exam && game.phase !== 'over' ? (
             <div className="feed">
               <div className="empty">
@@ -843,6 +870,8 @@ export default function App() {
                 feed={game.feed}
                 records={game.records}
                 canExplain={!exam}
+                detail={settings.detail}
+                onExplain={coachMove}
                 onExplainMore={explainMore}
                 onView={(ply) => update((s) => ({ ...s, viewPly: ply === s.records.length - 1 ? null : ply }))}
               />

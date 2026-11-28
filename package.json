@@ -9,7 +9,10 @@
     "server": "node server/index.ts",
     "build": "vite build",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "setup": "node scripts/setup-engine.mjs",
+    "predev": "node scripts/setup-engine.mjs",
+    "prebuild": "node scripts/setup-engine.mjs"
   },
   "dependencies": {
     "chess.js": "^1.4.0",
@@ -23,6 +26,7 @@
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.0",
     "concurrently": "^10.0.7",
+    "onnxruntime-web": "^1.31.1",
     "stockfish": "^19.0.1",
     "typescript": "^7.0.2",
     "vite": "^8.4.0",

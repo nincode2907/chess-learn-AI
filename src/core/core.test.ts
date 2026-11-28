@@ -5,6 +5,9 @@ import { cpToWin, estimateElo, gameAccuracy, gradeMove, lineWin, mateToCp, moveA
 import { analyzeMove, analyzePosition, describeLineFacts, isSacrifice } from './features.ts';
 import { CONCEPTS, conceptById } from './concepts.ts';
 import { allowedSans, buildMoveBrief } from './brief.ts';
+import { encodePosition, mirrorFen, moveIndex, policyFromLogits } from './maia.ts';
+import { sampleHumanMove } from './bot.ts';
+import { quickNote, wantsAutoCoach } from './quick.ts';
 
 const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 
@@ -245,3 +248,102 @@ describe('buildMoveBrief', () => {
 function mateScore(): number {
   return 99999;
 }
+
+describe('maia', () => {
+  it('indexes moves like the model outputs', () => {
+    expect(moveIndex('a1a1')).toBe(0);
+    expect(moveIndex('a1a2')).toBe(8);
+    expect(moveIndex('e2e4')).toBe(12 * 64 + 28);
+    expect(moveIndex('a7a8q')).toBe(4096);
+    expect(moveIndex('a7b8n')).toBe(4096 + 7);
+    expect(moveIndex('h7h8n')).toBe(4351);
+  });
+
+  it('mirrors a position so the side to move is White', () => {
+    expect(mirrorFen('rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQK2R b Kq e3 0 2')).toBe(
+      'rnbqk2r/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w Qk e6 0 2',
+    );
+  });
+
+  it('encodes Black to move from the mover\'s side and keeps real-board moves', () => {
+    const black = encodePosition('rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1');
+    expect(black.moves).toHaveLength(20);
+    // e7e5 on the real board is e2e4 from Black's side
+    expect(black.moves.find((m) => m.uci === 'e7e5')?.index).toBe(moveIndex('e2e4'));
+    // the mover's king sits on e1 (square 4, channel K = 5); the enemy pawn on e4 is seen on e5
+    expect(black.tokens[4 * 12 + 5]).toBe(1);
+    expect(black.tokens[36 * 12 + 6]).toBe(1);
+    expect(black.tokens.reduce((a, b) => a + b, 0)).toBe(32);
+  });
+
+  it('turns logits into probabilities over legal moves only', () => {
+    const input = encodePosition(START);
+    const logits = new Float32Array(4352).fill(50);
+    for (const m of input.moves) logits[m.index] = 0;
+    logits[moveIndex('e2e4')] = Math.log(3);
+    const policy = policyFromLogits(input, logits);
+    expect(policy[0].uci).toBe('e2e4');
+    expect(policy.reduce((a, m) => a + m.p, 0)).toBeCloseTo(1);
+    expect(policy[0].p).toBeCloseTo(3 / 22);
+  });
+
+  it('never samples moves under the floor and flattens with temperature', () => {
+    const policy = [
+      { uci: 'a', p: 0.9 },
+      { uci: 'b', p: 0.09 },
+      { uci: 'c', p: 0.01 },
+    ];
+    expect(sampleHumanMove(policy, 1, 0.02, () => 0.999)).toBe('b');
+    expect(sampleHumanMove(policy, 1, 0.02, () => 0.9)).toBe('a');
+    // sqrt weights: a 0.949, b 0.3 -> a holds 76% instead of 91%
+    expect(sampleHumanMove(policy, 2, 0.02, () => 0.8)).toBe('b');
+    expect(sampleHumanMove([{ uci: 'only', p: 0.001 }], 1)).toBe('only');
+  });
+});
+
+describe('quickNote', () => {
+  const brief = (uci: string, fenBefore: string, cpBefore: number, bestUci: string, cpAfter: number, replyUci: string, kind: 'player-move' | 'bot-move' = 'player-move') => {
+    const c = new Chess(fenBefore);
+    c.move({ from: uci.slice(0, 2), to: uci.slice(2, 4) });
+    return buildMoveBrief({
+      kind,
+      playerColor: kind === 'player-move' ? 'w' : 'b',
+      fenBefore,
+      uci,
+      plyIndex: 0,
+      evalBefore: evalOf(fenBefore, [line(fenBefore, bestUci, cpBefore, [bestUci])]),
+      evalAfter: evalOf(c.fen(), [line(c.fen(), replyUci, cpAfter, [replyUci])]),
+      gameOver: null,
+    });
+  };
+
+  it('praises a best move and says what it does, with no AI needed', () => {
+    const b = brief('e2e4', START, 30, 'e2e4', -30, 'e7e5');
+    const note = quickNote(b);
+    expect(b.grade.grade).toBe('best');
+    expect(note).toContain('trung tâm');
+    expect(note).not.toContain('Tốt hơn');
+    expect(wantsAutoCoach(b)).toBe(false);
+  });
+
+  it('explains a blunder with the loss, the punishing reply and the better move', () => {
+    // 1.e4 e5 2.Qh5 Nc6 3.Qxe5+?? loses the queen to Nxe5
+    const fen = 'r1bqkbnr/pppp1ppp/2n5/4p2Q/4P3/8/PPPP1PPP/RNB1KBNR w KQkq - 2 3';
+    const b = brief('h5e5', fen, 20, 'g1f3', 700, 'c6e5');
+    const note = quickNote(b);
+    expect(b.grade.grade).toBe('blunder');
+    expect(note).toMatch(/Sai lầm nghiêm trọng: mất khoảng \*\*\d+%\*\*/);
+    expect(note).toContain('**Nxe5**');
+    expect(note).toContain('**Tốt hơn:** Nf3');
+    expect(wantsAutoCoach(b)).toBe(true);
+  });
+
+  it('describes a bot error without giving away the punishing move', () => {
+    const fen = 'r1bqkbnr/pppp1ppp/2n5/4p2Q/4P3/8/PPPP1PPP/RNB1KBNR w KQkq - 2 3';
+    const b = brief('h5e5', fen, 20, 'g1f3', 700, 'c6e5', 'bot-move');
+    const note = quickNote(b);
+    expect(note).toContain('Hãy tìm nước trừng phạt');
+    expect(note).not.toContain('Nxe5');
+    expect(wantsAutoCoach(b)).toBe(false);
+  });
+});

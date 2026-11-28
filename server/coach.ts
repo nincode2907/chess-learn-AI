@@ -196,6 +196,9 @@ export function wantsConcepts(req: CoachRequest): boolean {
 export function buildUserMessage(req: CoachRequest): string {
   switch (req.type) {
     case 'move':
+      if (req.short) {
+        return `[NHẬN XÉT NGẮN] Không dùng mẫu nào. Viết đúng 1–2 câu (tối đa 45 từ), không tiêu đề, không gạch đầu dòng: nói ý cốt lõi vì sao nước này ${req.brief.grade.grade === 'brilliant' ? 'hay' : 'sai'} và bài học rút ra. Người chơi đã thấy xếp loại, nước tốt hơn và biến chính, đừng lặp lại. Kết thúc bằng dòng "CONCEPTS:".\n${moveBrief(req.brief)}`;
+      }
       return req.brief.kind === 'player-move'
         ? `[NƯỚC CỦA BẠN] Dùng mẫu "NƯỚC CỦA BẠN".\n${moveBrief(req.brief)}`
         : `[NƯỚC CỦA ĐỐI THỦ] Dùng mẫu "NƯỚC CỦA ĐỐI THỦ". Kết thúc bằng dòng "CONCEPTS:" để trống.\n${moveBrief(req.brief)}`;
