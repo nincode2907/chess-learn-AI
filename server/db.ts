@@ -334,7 +334,17 @@ export function getProfile(): Profile {
     .sort((a, b) => b.count - a.count || a.conceptId.localeCompare(b.conceptId))
     .slice(0, 8);
 
-  return { games, estimatedElo, averageAccuracy, recent, weaknesses };
+  const byBot = (
+    d
+      .prepare(
+        `SELECT bot_elo,
+                SUM(result = 'win') AS wins, SUM(result = 'loss') AS losses, SUM(result = 'draw') AS draws
+         FROM games WHERE result != 'unfinished' GROUP BY bot_elo`,
+      )
+      .all() as { bot_elo: number; wins: number; losses: number; draws: number }[]
+  ).map((r) => ({ botElo: r.bot_elo, wins: Number(r.wins), losses: Number(r.losses), draws: Number(r.draws) }));
+
+  return { games, estimatedElo, averageAccuracy, recent, byBot, weaknesses };
 }
 
 export function closeDb(): void {

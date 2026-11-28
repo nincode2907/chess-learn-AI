@@ -291,6 +291,8 @@ export interface Profile {
   estimatedElo: number | null;
   averageAccuracy: number | null;
   recent: Pick<SavedGame, 'id' | 'endedAt' | 'botElo' | 'result' | 'accuracy' | 'estimatedElo'>[];
+  /** Results against each bot, keyed by the bot's Elo, finished games only. */
+  byBot: { botElo: number; wins: number; losses: number; draws: number }[];
   /** Most frequent mistake concepts, most frequent first. */
   weaknesses: { conceptId: string; count: number }[];
 }

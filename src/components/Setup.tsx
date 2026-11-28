@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 import { LEVELS } from '../core/bot.ts';
 import { sharedMaia } from '../core/maia.ts';
 import { conceptById } from '../core/concepts.ts';
@@ -34,6 +34,11 @@ export function saveSettings(s: Settings): void {
   }
 }
 
+const EMPTY_RECORD = { wins: 0, losses: 0, draws: 0 };
+function record(profile: Profile | null, botElo: number) {
+  return profile?.byBot.find((r) => r.botElo === botElo) ?? EMPTY_RECORD;
+}
+
 const RESULT_LABEL: Record<string, string> = { win: 'Thắng', loss: 'Thua', draw: 'Hoà', unfinished: 'Dở dang' };
 
 export function Setup({
@@ -64,25 +69,60 @@ export function Setup({
   const current = providers?.find((p) => p.id === s.provider);
 
   return (
+    <>
+      <div className="lobby-bg" aria-hidden="true">
+        <div className="lobby-board" />
+        <span className="lobby-piece p1">♞</span>
+        <span className="lobby-piece p2">♛</span>
+        <span className="lobby-piece p3">♜</span>
+      </div>
     <div className="setup">
       <div className="setup-main">
-        <h1>Chess Learn AI</h1>
-        <p className="tagline">Chơi với bot, mỗi nước đi được chấm và giải thích ngay — để hiểu thế cờ chứ không phải học thuộc.</p>
+        <header className="brand-head">
+          <img src="/favicon.svg" alt="" className="brand-mark" />
+          <div>
+            <h1>Chess Learn AI</h1>
+            <div className="brand-sub">Học cờ qua từng nước đi</div>
+          </div>
+        </header>
 
         <h2>Đối thủ</h2>
         <div className="levels">
-          {LEVELS.map((l) => (
-            <button key={l.level} className={`level ${s.level === l.level ? 'selected' : ''}`} onClick={() => setS((p) => ({ ...p, level: l.level }))}>
-              <span className="level-no">Level {l.level}</span>
-              <span className="level-elo">{l.elo}</span>
-              <span className="level-name">{l.name}</span>
-            </button>
-          ))}
+          {LEVELS.map((l) => {
+            const r = record(profile, l.elo);
+            const total = r.wins + r.losses + r.draws;
+            return (
+              <button
+                key={l.level}
+                className={`level ${s.level === l.level ? 'selected' : ''}`}
+                style={{ '--hue': String(120 - ((l.level - 1) / 8) * 120) } as CSSProperties}
+                onClick={() => setS((p) => ({ ...p, level: l.level }))}
+                title={total ? `${r.wins} thắng · ${r.losses} thua · ${r.draws} hoà` : 'Chưa đấu với bot này'}
+              >
+                <span className="level-top">
+                  <span className="level-no">Level {l.level}</span>
+                  <span className="level-rec">
+                    {total === 0 ? (
+                      <span className="rec-none">chưa đấu</span>
+                    ) : (
+                      <>
+                        <span className="rec-score">
+                          <b className="w">{r.wins}</b>
+                          <i>–</i>
+                          <b className="l">{r.losses}</b>
+                        </span>
+                        <span className="rec-rate">{Math.round((r.wins / total) * 100)}%</span>
+                      </>
+                    )}
+                  </span>
+                </span>
+                <span className="level-elo">{l.elo}</span>
+                <span className="level-name">{l.name}</span>
+              </button>
+            );
+          })}
         </div>
-        <p className="note">
-          Level 1–4 (800–1700) đánh như người thật nhờ Maia-3, mạng học từ ván của người chơi ở đúng mức Elo đó. Level 5–9 là Stockfish.
-          {maiaDown && ' Chưa nạp được Maia nên level 1–4 đang tạm dùng Stockfish — chạy `npm run setup` rồi tải lại trang.'}
-        </p>
+        {maiaDown && <p className="note">Chưa nạp được Maia nên level 1–4 đang tạm dùng Stockfish — chạy `npm run setup` rồi tải lại trang.</p>}
 
         <div className="setup-row">
           <div>
@@ -139,17 +179,20 @@ export function Setup({
 
         {serverDown && <div className="error">Không kết nối được server coach. Hãy chạy bằng `npm run dev` để có phân tích AI.</div>}
 
-        <button className="primary big" onClick={() => onStart(s)}>
-          Bắt đầu ván
-        </button>
-        <button className="big secondary" onClick={onDrills} disabled={!drills || drills.total === 0} title="Giải lại những thế cờ bạn từng đi sai, ôn theo lịch giãn cách">
-          Luyện lại sai lầm
-          {drills && drills.total > 0 && <span className="due">{drills.dueCount > 0 ? `${drills.dueCount} bài đến hạn` : 'chưa có bài đến hạn'}</span>}
-        </button>
+        <div className="start-row">
+          <button className="primary big" onClick={() => onStart(s)}>
+            Bắt đầu ván
+          </button>
+          <button className="big secondary" onClick={onDrills} disabled={!drills || drills.total === 0} title="Giải lại những thế cờ bạn từng đi sai, ôn theo lịch giãn cách">
+            Luyện lại sai lầm
+            {drills && drills.total > 0 && <span className="due">{drills.dueCount > 0 ? `${drills.dueCount} bài đến hạn` : 'chưa có bài đến hạn'}</span>}
+          </button>
+        </div>
       </div>
 
       <div className="setup-side">
-        <h2>Hồ sơ của bạn</h2>
+        <div className="side-scroll">
+        <h2 className="side-title">Hồ sơ của bạn</h2>
         {!profile || (profile.games === 0 && profile.recent.length === 0) ? (
           <p className="note">Chưa có ván nào. Chơi xong ván đầu tiên, Elo ước lượng và các điểm yếu hay gặp sẽ hiện ở đây.</p>
         ) : (
@@ -190,7 +233,9 @@ export function Setup({
               {profile.recent.slice(0, 6).map((g) => (
                 <li key={g.id}>
                   <button className="recent-game" onClick={() => onReview(g.id)} title="Xem lại ván này">
-                    <span>{RESULT_LABEL[g.result]} · bot {g.botElo}</span>
+                    <span>
+                      <b className={`res res-${g.result}`}>{RESULT_LABEL[g.result]}</b> · bot {g.botElo}
+                    </span>
                     <span>
                       {Math.round(g.accuracy)}%{g.estimatedElo ? ` · ~${g.estimatedElo}` : ''} ›
                     </span>
@@ -200,7 +245,9 @@ export function Setup({
             </ul>
           </>
         )}
+        </div>
       </div>
     </div>
+    </>
   );
 }
