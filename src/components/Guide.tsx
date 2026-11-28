@@ -273,9 +273,17 @@ export function Guide({ onExit, initialLesson, exitLabel }: { onExit: () => void
     setCurrent(id);
     store(LAST_KEY, id);
   };
+  const firstRun = useRef(true);
   useEffect(() => {
     content.current?.scrollTo({ top: 0 });
-    activeToc.current?.scrollIntoView({ block: 'nearest' });
+    // Keep the contents list following the lesson: centred, instantly on open and smoothly afterwards.
+    const item = activeToc.current;
+    const box = item?.closest('.g-toc-scroll') as HTMLElement | null;
+    if (item && box) {
+      const top = item.offsetTop - (box.clientHeight - item.offsetHeight) / 2;
+      box.scrollTo({ top: Math.max(0, top), behavior: firstRun.current ? 'instant' : 'smooth' });
+    }
+    firstRun.current = false;
   }, [current]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
