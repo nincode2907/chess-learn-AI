@@ -206,7 +206,13 @@ kbd {
 .board piece.ghost { opacity: .28; }
 .board .cg-shapes { opacity: .95; }
 
-.board.cg-wrap coords { font: 700 10.5px/1 var(--sans); letter-spacing: .02em; text-transform: lowercase; }
+/* Chessground positions its labels with fixed pixel offsets tuned for one board size; pin them to
+   the squares instead (rank numbers top-left, file letters bottom-right) so any size lines up. */
+.board.cg-wrap coords { font: 700 10.5px/1 var(--sans); letter-spacing: .02em; text-transform: lowercase; opacity: .9; }
+.board.cg-wrap coords.ranks { left: 0; top: 0; width: 12.5%; height: 100%; align-items: flex-start; }
+.board.cg-wrap coords.ranks coord { flex: 1 1 0; transform: none; padding: 3px 0 0 4px; }
+.board.cg-wrap coords.files { left: 0; bottom: 0; width: 100%; height: 12.5%; align-items: flex-end; }
+.board.cg-wrap coords.files coord { flex: 1 1 0; text-align: right; padding: 0 4px 3px 0; }
 /* Labels sit on the left file and bottom rank; each takes the colour of the opposite square. */
 .board.orientation-white .ranks :nth-child(odd),
 .board.orientation-white .files :nth-child(odd),
@@ -780,3 +786,13 @@ button.concept:hover:not(:disabled) { border-color: var(--brass); color: var(--t
 .g-pick { position: fixed; z-index: 50; transform: translateX(-50%); display: inline-flex; align-items: center; gap: 7px; padding: 7px 13px; font-size: 13.5px; font-weight: 600; color: var(--brass-ink); background: linear-gradient(180deg, #f0c872, #d9a94f); border: 1px solid #f7dc9c; border-radius: 999px; box-shadow: 0 12px 28px -8px #000, 0 0 0 3px #d9a94f33; animation: pop .16s var(--ease); }
 .g-pick:hover:not(:disabled) { background: linear-gradient(180deg, #f7d58a, #e3b25a); }
 @media (max-width: 900px) { .g-ai { padding: 8px 14px 0; } }
+
+/* Handbook boards are small, so labels inside the squares collide with the pieces: put them in the frame. */
+.g-board .board-wrap { padding: 9px 9px 23px 23px; }
+.g-board .board-wrap::after { inset: 8px 8px 22px 22px; }
+.g-board .board.cg-wrap coords { opacity: 1; font-size: 11px; }
+.g-board .board.cg-wrap coords coord { color: #cdb48a !important; }
+.g-board .board.cg-wrap coords.ranks { left: -15px; width: 12px; height: 100%; }
+.g-board .board.cg-wrap coords.ranks coord { display: flex; align-items: center; justify-content: center; padding: 0; }
+.g-board .board.cg-wrap coords.files { bottom: -16px; left: 0; width: 100%; height: 14px; align-items: center; }
+.g-board .board.cg-wrap coords.files coord { text-align: center; padding: 0; }
