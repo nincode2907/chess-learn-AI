@@ -438,7 +438,7 @@ export function describeLineFacts(fen: string, uci: string): string[] {
   if (move.captured) {
     const capSquare = move.isEnPassant() ? move.to[0] + move.from[1] : move.to;
     const defended = attackersOf(chess, move.to, other(mover)).length > 0;
-    out.push(`ăn ${viPiece(move.captured, capSquare)}${defended ? ' (ô này được bảo vệ, có thể bị ăn lại)' : ' (không bị ăn lại)'}`);
+    out.push(`ăn ${viPiece(move.captured, capSquare)}${defended ? ' (đối thủ ăn lại được)' : ' (không bị ăn lại)'}`);
   }
   if (move.promotion) out.push(`phong cấp thành ${PIECE_NAME_VI[move.promotion]}`);
   if (MINOR_HOME[mover][move.from] === move.piece) out.push(`phát triển ${PIECE_NAME_VI[move.piece]} ra ${move.to}`);
@@ -448,7 +448,9 @@ export function describeLineFacts(fen: string, uci: string): string[] {
   if (isFork) out.push(`đòn đôi: cùng lúc tấn công ${labels.join(', ')}`);
   else if (targets.length) out.push(`tấn công ${targets.join(', ')}`);
 
-  if (isHangingAt(chess, board, move.to)) out.push(`${viPiece(move.promotion ?? move.piece, move.to)} có thể bị ăn`);
+  // An even or winning trade: "đối thủ ăn lại được" already says it, no second warning.
+  const fairTrade = move.captured !== undefined && PIECE_VALUE[move.captured] >= PIECE_VALUE[move.piece] && attackersOf(chess, move.to, other(mover)).length > 0;
+  if (!fairTrade && isHangingAt(chess, board, move.to)) out.push(`${viPiece(move.promotion ?? move.piece, move.to)} có thể bị ăn`);
   if (isHangingAt(new Chess(fen), boardBefore, move.from)) out.push(`rút ${PIECE_NAME_VI[move.piece]} khỏi ô đang bị tấn công`);
   if (move.piece === 'p' && CENTER.includes(move.to)) out.push(`Tốt chiếm trung tâm ${move.to}`);
   if (move.piece === 'r' && openFilesOf(board).includes(move.to[0]) && move.from[0] !== move.to[0]) {

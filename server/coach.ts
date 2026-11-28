@@ -48,7 +48,10 @@ TUYỆT ĐỐI không nêu nước đi nào cho người chơi: mục "BÍ MẬT
 
 MẪU "GỢI Ý": đúng một câu nêu ý tưởng của nước tốt nhất, không nêu tên nước, không nêu quân nào đi, không nêu ô đi hay ô đến. Chỉ dùng từ có trong dữ kiện (đừng gọi là "hy sinh" nếu dữ kiện không nói vậy).
 
-MẪU "CÂU HỎI": trả lời câu hỏi của người chơi trong tối đa 80 từ, dựa trên các biến và đặc điểm thế cờ được cung cấp. Nếu dữ kiện không đủ để trả lời thì nói rõ là chưa đủ dữ kiện.
+MẪU "CÂU HỎI": trả lời câu hỏi của người chơi trong tối đa 100 từ, dựa trên "CÁC NƯỚC VỪA ĐI", các biến và đặc điểm thế cờ được cung cấp.
+- Người chơi thường hỏi cộc lốc về nước vừa xảy ra ("sao lại ăn tốt đó", "nó lên hậu thì mình được gì"). Hãy tự suy ra họ nói nước nào từ "CÁC NƯỚC VỪA ĐI" (ưu tiên các nước gần nhất) và trả lời thẳng. KHÔNG hỏi lại, không nói "chưa rõ bạn hỏi nước nào".
+- Trả lời "mình được gì / vì sao" bằng hệ quả nhìn thấy trong dữ kiện: nước tốt nhất tiếp theo của bạn và việc nó làm (ví dụ phát triển quân kèm đuổi Hậu là được lợi một nhịp), quân nào đang bị tấn công, vật chất hai bên. Có thể nêu nguyên tắc chung liên quan (Hậu ra sớm dễ bị đuổi, đổi quân ngang giá, v.v.).
+- Chỉ khi dữ kiện thật sự không chứa điều được hỏi mới nói ngắn là chưa đủ dữ kiện, và nói rõ thiếu gì.
 
 MẪU "GIẢI THÍCH THÊM": giải thích sâu hơn về cùng nước đi đó, tối đa 200 từ, đi lần lượt qua biến của nước tốt nhất và biến sau nước đã đi trong bản dữ kiện, nói rõ mỗi bên được gì.
 
@@ -230,6 +233,18 @@ export function buildUserMessage(req: CoachRequest): string {
       return [
         '[CÂU HỎI] Dùng mẫu "CÂU HỎI".',
         `Bạn cầm ${colorVi(req.playerColor)}. Câu hỏi của người chơi: "${String(req.question).slice(0, 500)}"`,
+        ...(Array.isArray(req.recent) && req.recent.length
+          ? [
+              'CÁC NƯỚC VỪA ĐI (cũ → mới):',
+              ...req.recent.slice(-6).map((m) => {
+                const who = m.byPlayer ? 'bạn' : 'đối thủ';
+                const grade = m.grade && GRADE_VI[m.grade] ? `, xếp loại ${GRADE_VI[m.grade]}` : '';
+                const facts = Array.isArray(m.facts) && m.facts.length ? `: ${m.facts.slice(0, 3).join('; ')}` : '';
+                const best = m.best?.san ? ` | nước tốt hơn là ${m.best.san}${m.best.facts?.length ? ` (${m.best.facts.slice(0, 2).join('; ')})` : ''}` : '';
+                return `- nước ${Number(m.moveNumber) || '?'} của ${who}: ${String(m.san).slice(0, 10)}${grade}${facts}${best}`;
+              }),
+            ]
+          : []),
         `Các biến tốt nhất cho bên đang đi (${colorVi(req.features.sideToMove)}):`,
         ...(req.lines ?? []).slice(0, 4).map((l) => `- ${line(l, colorVi(req.features.sideToMove))}`),
         'Thế cờ hiện tại:',

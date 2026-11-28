@@ -11,7 +11,7 @@ import { chooseBotMove, levelByNumber } from './core/bot.ts';
 import { quickNote, wantsAutoCoach } from './core/quick.ts';
 import { sharedMaia } from './core/maia.ts';
 import { buildMoveBrief, toBriefLine } from './core/brief.ts';
-import { analyzePosition } from './core/features.ts';
+import { analyzePosition, describeLineFacts } from './core/features.ts';
 import { GRADE_INFO, emptyCounts, estimateElo, gameAccuracy } from './core/grade.ts';
 import { playSound } from './sound.ts';
 import { SoundToggle } from './components/SoundToggle.tsx';
@@ -549,6 +549,14 @@ export default function App() {
           playerColor: playerColor.current,
           lines: ev.lines.map((l) => toBriefLine(fen, l)),
           features: analyzePosition(fen),
+          recent: s.records.slice(-6).map((r) => ({
+            moveNumber: Math.floor(r.ply / 2) + 1,
+            byPlayer: r.isPlayer,
+            san: r.san,
+            grade: r.brief?.grade.grade ?? null,
+            facts: describeLineFacts(r.fenBefore, r.uci),
+            best: r.brief?.best ?? null,
+          })),
         },
         (text) => patchFeed(id, { text }),
         (r) => patchFeed(id, { text: r.error ?? r.text, state: r.error ? 'error' : 'done' }),

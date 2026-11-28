@@ -175,6 +175,18 @@ export interface GameSummaryInput {
   endReason?: string;
 }
 
+/** One recent move as the coach sees it when answering a question. */
+export interface RecentMove {
+  moveNumber: number;
+  byPlayer: boolean;
+  san: string;
+  grade: Grade | null;
+  /** What the move did, from the board analyzer. */
+  facts: string[];
+  /** The engine's better move, when the played one was not best. */
+  best: BriefLine | null;
+}
+
 export type ProviderId = 'claude' | 'codex';
 
 /** Body of POST /api/coach. The response is an SSE stream of CoachEvent. */
@@ -188,7 +200,16 @@ export type CoachRequest = {
   /** `short`: one or two sentences instead of the full template ("Sơ lược" mode). */
   | { type: 'move'; brief: MoveBrief; short?: boolean }
   | { type: 'hint'; fen: string; playerColor: Color; best: BriefLine; features: PositionFeatures }
-  | { type: 'ask'; question: string; fen: string; playerColor: Color; lines: BriefLine[]; features: PositionFeatures }
+  | {
+      type: 'ask';
+      question: string;
+      fen: string;
+      playerColor: Color;
+      lines: BriefLine[];
+      features: PositionFeatures;
+      /** The last few moves, oldest first, so questions like "why did I take that pawn?" can be answered. */
+      recent?: RecentMove[];
+    }
   | { type: 'explain-more'; brief: MoveBrief }
   | { type: 'summary'; summary: GameSummaryInput }
   /** A question from the handbook: about a passage the reader selected, or about the lesson in general. */
