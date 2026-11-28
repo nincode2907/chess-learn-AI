@@ -73,12 +73,7 @@ export function Setup({
 
   return (
     <>
-      <div className="lobby-bg" aria-hidden="true">
-        <div className="lobby-board" />
-        <span className="lobby-piece p1">♞</span>
-        <span className="lobby-piece p2">♛</span>
-        <span className="lobby-piece p3">♜</span>
-      </div>
+      <div className="lobby-bg" aria-hidden="true" />
     <div className="setup">
       <div className="setup-main">
         <header className="brand-head">

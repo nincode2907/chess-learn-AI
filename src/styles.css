@@ -441,28 +441,17 @@ kbd {
 .setup h3 { font-size: 15px; margin: 16px 0 5px; }
 .note { color: var(--muted); font-size: 13px; line-height: 1.5; margin: 8px 0 0; }
 
-/* background: a tilted board fading into the dark, with a few drifting pieces */
+/* background: the photo, dimmed so the panels stay readable */
 .lobby-bg {
-  position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none;
-  background: radial-gradient(700px 420px at 30% 8%, #d9a94f1f, transparent 70%);
+  position: fixed; inset: 0; z-index: 0; pointer-events: none;
+  background: var(--bg) url('/lobby-bg.jpg') center bottom / cover no-repeat;
 }
 .lobby-bg::after {
   content: ''; position: absolute; inset: 0;
   background:
-    radial-gradient(ellipse 90% 80% at 50% 45%, transparent 35%, #13100dcc 100%),
-    linear-gradient(180deg, #13100d99 0%, transparent 25%, transparent 70%, #13100dcc 100%);
+    radial-gradient(ellipse 85% 75% at 50% 40%, #13100d22 0%, #13100d88 100%),
+    linear-gradient(180deg, #13100d66 0%, transparent 30%);
 }
-.lobby-board {
-  position: absolute; left: 50%; top: 12%; width: 1700px; height: 1700px; margin-left: -850px;
-  background: conic-gradient(#d9a94f 90deg, transparent 90deg 180deg, #d9a94f 180deg 270deg, transparent 270deg) 0 0 / 150px 150px;
-  opacity: .2; transform: perspective(900px) rotateX(58deg) rotateZ(-14deg);
-  transform-origin: 50% 40%;
-}
-.lobby-piece { position: absolute; font-size: 260px; line-height: 1; color: var(--brass); opacity: .1; filter: blur(.4px); animation: drift 18s ease-in-out infinite; }
-.lobby-piece.p1 { left: 3%; top: 58%; font-size: 340px; }
-.lobby-piece.p2 { right: 4%; top: 6%; font-size: 300px; animation-delay: -6s; }
-.lobby-piece.p3 { right: 30%; top: 70%; font-size: 200px; animation-delay: -11s; }
-@keyframes drift { 0%, 100% { transform: translateY(0) rotate(-3deg); } 50% { transform: translateY(-16px) rotate(3deg); } }
 
 .levels { display: grid; grid-template-columns: repeat(3, 1fr); gap: 9px; }
 .level {
