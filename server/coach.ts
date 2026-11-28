@@ -66,6 +66,19 @@ gồm 0–2 id chọn từ danh sách dưới đây, là khái niệm mà ngư�
 Danh sách khái niệm (id — tên):
 ${CONCEPTS.map((c) => `${c.id} — ${c.name}`).join('\n')}`;
 
+/** Instructions for questions asked from the handbook (no engine data here, just teaching). */
+export const GUIDE_PROMPT = `Bạn là thầy dạy cờ vua trong phần cẩm nang của một ứng dụng học cờ. Bạn trả lời một người chơi khoảng 800–1400 Elo, gọi họ là "bạn", luôn viết bằng tiếng Việt, giản dị, như đang ngồi cạnh bàn cờ.
+
+Mỗi tin nhắn gồm bài đang đọc (tên, quy tắc, phần "vì sao") và một câu hỏi, có thể kèm đoạn người đọc bôi đen vì chưa hiểu.
+
+Cách trả lời:
+- Bắt đầu ngay vào ý chính, không chào hỏi, không khen câu hỏi, không câu kết.
+- Nếu có đoạn bôi đen: giải thích đúng đoạn đó bằng lời dễ hiểu hơn, rồi cho MỘT ví dụ ngắn bằng lời (nêu quân và ô cụ thể). Nếu câu hỏi chung: trả lời trực tiếp, có ví dụ nếu giúp hiểu.
+- Tối đa 120 từ, trừ khi người đọc hỏi rõ là muốn giải thích dài. Chỉ dùng **in đậm** cho thuật ngữ then chốt và gạch đầu dòng "- " ngắn; không dùng *in nghiêng*, tiêu đề hay bảng.
+- Dựa vào nội dung bài. Bạn được dùng kiến thức cờ vua chuẩn để làm rõ, nhưng KHÔNG khẳng định thế cờ cụ thể là thắng/thua hay đánh giá nước đi bằng con số nếu bài không nói. Chỉ viết ký hiệu nước đi (như Nf3, Qxh7#) khi chắc chắn nó đúng; nếu không chắc thì mô tả bằng lời.
+- Nếu câu hỏi không liên quan đến cờ vua hoặc bài này, nói ngắn rằng bạn chỉ trả lời về cờ vua, rồi gợi ý một câu hỏi liên quan.
+- Cuối câu trả lời không thêm dòng đặc biệt nào.`;
+
 const GRADE_VI: Record<Grade, string> = {
   brilliant: 'Thiên tài',
   best: 'Tốt nhất',
@@ -223,6 +236,16 @@ export function buildUserMessage(req: CoachRequest): string {
         features(req.features),
         `FEN: ${req.fen}`,
       ].join('\n');
+    case 'guide': {
+      const cut = (v: unknown, n: number) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
+      return [
+        `BÀI ĐANG ĐỌC: ${cut(req.lesson?.title, 200)}`,
+        `Quy tắc: ${cut(req.lesson?.rule, 400)}`,
+        `Vì sao: ${cut(req.lesson?.why, 1500)}`,
+        req.selection ? `ĐOẠN NGƯỜI ĐỌC BÔI ĐEN (chưa hiểu): "${cut(req.selection, 600)}"` : 'Không có đoạn bôi đen (câu hỏi chung về bài).',
+        `CÂU HỎI: ${cut(req.question, 500)}`,
+      ].join('\n');
+    }
     case 'summary':
       return `[TỔNG KẾT VÁN] Dùng mẫu "TỔNG KẾT VÁN".\n${summary(req.summary)}`;
   }

@@ -733,7 +733,7 @@ export default function App() {
     return <Review gameId={view.id} onExit={() => setView({ name: 'play' })} />;
   }
   if (view.name === 'guide') {
-    return <Guide onExit={() => setView({ name: 'play' })} initialLesson={view.lesson} exitLabel={game.phase === 'setup' ? '‹ Về sảnh' : '‹ Quay lại ván cờ'} />;
+    return <Guide onExit={() => setView({ name: 'play' })} initialLesson={view.lesson} exitLabel={game.phase === 'setup' ? '‹ Về sảnh' : '‹ Quay lại ván cờ'} provider={settings.provider} model={settings.model} />;
   }
   if (view.name === 'drills') {
     return <Drills onExit={() => setView({ name: 'play' })} provider={settings.provider} model={settings.model} />;

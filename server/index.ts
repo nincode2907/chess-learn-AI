@@ -1,7 +1,7 @@
 // Local-only HTTP server: the coach (SSE), saved games and the player's profile.
 import { createServer } from 'node:http';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { SYSTEM_PROMPT, buildUserMessage, parseReply, visiblePart, wantsConcepts } from './coach.ts';
+import { GUIDE_PROMPT, SYSTEM_PROMPT, buildUserMessage, parseReply, visiblePart, wantsConcepts } from './coach.ts';
 import { closeDb, getDrills, getGame, getProfile, listGames, recordDrillResult, saveGame } from './db.ts';
 import { ClaudeProvider, CodexProvider, createProviders, onPath } from './providers.ts';
 import type { CoachEvent, CoachRequest, ProviderStatus, SavedGame } from '../src/core/types.ts';
@@ -88,7 +88,7 @@ function providerStatus(): ProviderStatus[] {
   ];
 }
 
-const COACH_TYPES = new Set(['move', 'hint', 'ask', 'explain-more', 'summary']);
+const COACH_TYPES = new Set(['move', 'hint', 'ask', 'explain-more', 'summary', 'guide']);
 
 function validateCoach(body: any): CoachRequest {
   if (!body || typeof body !== 'object') throw new HttpError(400, 'Thiếu nội dung yêu cầu.');
@@ -99,6 +99,7 @@ function validateCoach(body: any): CoachRequest {
   if ((body.type === 'move' || body.type === 'explain-more') && !body.brief?.move) throw new HttpError(400, 'Thiếu brief.');
   if (body.type === 'hint' && (!body.best || !body.features)) throw new HttpError(400, 'Thiếu best/features.');
   if (body.type === 'ask' && (typeof body.question !== 'string' || !body.features)) throw new HttpError(400, 'Thiếu question/features.');
+  if (body.type === 'guide' && (typeof body.question !== 'string' || !body.question.trim() || !body.lesson || typeof body.lesson.title !== 'string')) throw new HttpError(400, 'Thiếu question/lesson.');
   if (body.type === 'summary' && !body.summary) throw new HttpError(400, 'Thiếu summary.');
   return body as CoachRequest;
 }
@@ -141,7 +142,7 @@ async function coach(req: IncomingMessage, res: ServerResponse): Promise<void> {
   };
 
   try {
-    const full = await providers[body.provider].send(body.sessionId, body.model, SYSTEM_PROMPT, message, onDelta, abort.signal);
+    const full = await providers[body.provider].send(body.sessionId, body.model, body.type === 'guide' ? GUIDE_PROMPT : SYSTEM_PROMPT, message, onDelta, abort.signal);
     const parsed = hide ? parseReply(full) : { text: full.trim(), concepts: [] };
     emit({ type: 'done', text: parsed.text, concepts: parsed.concepts });
   } catch (err) {

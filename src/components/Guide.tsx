@@ -1,11 +1,13 @@
 // The handbook ("Cẩm nang"): lessons with boards you can step through and small quizzes.
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Chess } from 'chess.js';
 import { Board, type Arrow } from './Board.tsx';
 import { CoachText } from './CoachPanel.tsx';
 import { CHEATSHEET, CHEATSHEET_ID, LESSONS, PARTS } from '../guide/index.ts';
 import type { Draw, GuideExample, GuideLesson, GuideQuiz } from '../guide/types.ts';
 import { playSound } from '../sound.ts';
+import { resetCoach, streamCoach } from '../api.ts';
+import type { ProviderId } from '../core/types.ts';
 
 const READ_KEY = 'chess-learn-ai.guide-read';
 const LAST_KEY = 'chess-learn-ai.guide-last';
@@ -259,7 +261,36 @@ function LessonView({ lesson, partTitle, index, onQuizSolved }: { lesson: GuideL
 
 // ---- the handbook -------------------------------------------------------------------------------
 
-export function Guide({ onExit, initialLesson, exitLabel }: { onExit: () => void; initialLesson?: string | null; exitLabel: string }) {
+// ---- ask the AI ---------------------------------------------------------------------------------
+
+interface AiAnswer {
+  question: string;
+  quote: string;
+  text: string;
+  state: 'streaming' | 'done' | 'error';
+}
+
+function SparkIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="currentColor">
+      <path d="M12 2.5l1.9 5.6 5.6 1.9-5.6 1.9L12 17.5l-1.9-5.6L4.500 10l5.600-1.900L12 2.500zM18.500 14l.9 2.600 2.600.9-2.600.9-.9 2.600-.9-2.600-2.600-.9 2.600-.9.9-2.600z" />
+    </svg>
+  );
+}
+
+export function Guide({
+  onExit,
+  initialLesson,
+  exitLabel,
+  provider,
+  model,
+}: {
+  onExit: () => void;
+  initialLesson?: string | null;
+  exitLabel: string;
+  provider: ProviderId;
+  model: string;
+}) {
   const [read, setRead] = useState(loadRead);
   const [query, setQuery] = useState('');
   const [current, setCurrent] = useState<string>(() => {
@@ -267,6 +298,77 @@ export function Guide({ onExit, initialLesson, exitLabel }: { onExit: () => void
     return wanted && (wanted === CHEATSHEET_ID || LESSONS.some((l) => l.lesson.id === wanted)) ? wanted : (LESSONS[0]?.lesson.id ?? CHEATSHEET_ID);
   });
   const content = useRef<HTMLDivElement>(null);
+
+  // ---- AI helper: one coach conversation for the whole visit
+  const sessionId = useRef(crypto.randomUUID());
+  const ctl = useRef<AbortController | null>(null);
+  const [answer, setAnswer] = useState<AiAnswer | null>(null);
+  const [draft, setDraft] = useState('');
+  const [pick, setPick] = useState<{ text: string; x: number; y: number } | null>(null);
+  const currentLesson = useRef<GuideLesson | null>(null);
+  useEffect(() => {
+    const id = sessionId.current;
+    return () => {
+      ctl.current?.abort();
+      resetCoach(id);
+    };
+  }, []);
+
+  const ask = useCallback(
+    (question: string, quote = '') => {
+      const lesson = currentLesson.current;
+      const q = question.trim();
+      if (!q) return;
+      ctl.current?.abort();
+      const c = new AbortController();
+      ctl.current = c;
+      let acc = '';
+      setAnswer({ question: q, quote, text: '', state: 'streaming' });
+      setPick(null);
+      void streamCoach(
+        {
+          type: 'guide',
+          sessionId: sessionId.current,
+          provider,
+          model,
+          question: q,
+          selection: quote || undefined,
+          lesson: lesson ? { title: lesson.title, rule: lesson.rule, why: lesson.why } : { title: 'Cẩm nang cờ vua', rule: '', why: '' },
+        },
+        (e) => {
+          if (c.signal.aborted) return;
+          if (e.type === 'delta') {
+            acc += e.text;
+            setAnswer((a) => (a ? { ...a, text: acc } : a));
+          } else if (e.type === 'done') {
+            setAnswer((a) => (a ? { ...a, text: e.text || acc, state: 'done' } : a));
+          } else {
+            setAnswer((a) => (a ? { ...a, text: acc ? `${acc}\n${e.message}` : e.message, state: 'error' } : a));
+          }
+        },
+        c.signal,
+      ).catch(() => undefined);
+    },
+    [provider, model],
+  );
+
+  // Selecting text in a lesson offers "Hỏi AI" next to it.
+  const onSelect = useCallback(() => {
+    window.setTimeout(() => {
+      const sel = window.getSelection();
+      const text = sel?.toString().replace(/\s+/g, ' ').trim() ?? '';
+      const node = sel?.anchorNode;
+      const host = (node instanceof Element ? node : node?.parentElement)?.closest('.g-lesson');
+      if (!sel || sel.rangeCount === 0 || text.length < 3 || !host) {
+        setPick(null);
+        return;
+      }
+      const r = sel.getRangeAt(0).getBoundingClientRect();
+      const x = Math.max(70, Math.min(window.innerWidth - 70, r.left + r.width / 2));
+      const y = r.top > 90 ? r.top - 42 : r.bottom + 10;
+      setPick({ text: text.slice(0, 600), x, y });
+    }, 0);
+  }, []);
   const activeToc = useRef<HTMLButtonElement>(null);
 
   const open = (id: string) => {
@@ -275,6 +377,9 @@ export function Guide({ onExit, initialLesson, exitLabel }: { onExit: () => void
   };
   const firstRun = useRef(true);
   useEffect(() => {
+    setAnswer(null);
+    setPick(null);
+    ctl.current?.abort();
     content.current?.scrollTo({ top: 0 });
     // Keep the contents list following the lesson: centred, instantly on open and smoothly afterwards.
     const item = activeToc.current;
@@ -306,6 +411,7 @@ export function Guide({ onExit, initialLesson, exitLabel }: { onExit: () => void
 
   const pos = LESSONS.findIndex((l) => l.lesson.id === current);
   const entry = pos >= 0 ? LESSONS[pos] : null;
+  currentLesson.current = entry?.lesson ?? null;
   const next = pos >= 0 ? (LESSONS[pos + 1]?.lesson.id ?? CHEATSHEET_ID) : null;
   const total = LESSONS.length;
 
@@ -351,7 +457,41 @@ export function Guide({ onExit, initialLesson, exitLabel }: { onExit: () => void
           </div>
         </nav>
 
-        <div className="g-content" ref={content}>
+        <div className="g-content" ref={content} onMouseUp={onSelect} onKeyUp={onSelect} onScroll={() => setPick(null)}>
+          <div className="g-ai">
+            <form
+              className="g-ai-bar"
+              onSubmit={(e) => {
+                e.preventDefault();
+                ask(draft);
+                setDraft('');
+              }}
+            >
+              <SparkIcon />
+              <input
+                value={draft}
+                onChange={(e) => setDraft(e.target.value)}
+                placeholder={entry ? 'Hỏi AI về bài này… (vd: vì sao Mã đòn đôi hay hơn Tượng?)' : 'Hỏi AI về cờ vua…'}
+                aria-label="Hỏi AI"
+              />
+              <button type="submit" disabled={!draft.trim() || answer?.state === 'streaming'}>
+                Hỏi
+              </button>
+            </form>
+            {answer && (
+              <div className={`g-ai-answer ${answer.state}`}>
+                <div className="g-ai-head">
+                  <span>{answer.quote ? 'Bạn chưa hiểu đoạn:' : 'Bạn hỏi:'}</span>
+                  <button className="g-ai-close" onClick={() => { ctl.current?.abort(); setAnswer(null); }} aria-label="Đóng câu trả lời">
+                    ×
+                  </button>
+                </div>
+                <blockquote>{answer.quote || answer.question}</blockquote>
+                {answer.state === 'streaming' && !answer.text && <div className="g-ai-wait">AI đang trả lời…</div>}
+                {answer.text && <CoachText text={answer.text} allowed={null} streaming={answer.state === 'streaming'} />}
+              </div>
+            )}
+          </div>
           {entry ? (
             <div key={entry.lesson.id} className="g-page">
               <LessonView
@@ -402,6 +542,19 @@ export function Guide({ onExit, initialLesson, exitLabel }: { onExit: () => void
           )}
         </div>
       </div>
+      {pick && (
+        <button
+          className="g-pick"
+          style={{ left: pick.x, top: pick.y }}
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => {
+            ask('Giải thích đoạn này dễ hiểu hơn, kèm một ví dụ.', pick.text);
+            window.getSelection()?.removeAllRanges();
+          }}
+        >
+          <SparkIcon /> Hỏi AI về đoạn này
+        </button>
+      )}
     </div>
   );
 }

@@ -191,6 +191,8 @@ export type CoachRequest = {
   | { type: 'ask'; question: string; fen: string; playerColor: Color; lines: BriefLine[]; features: PositionFeatures }
   | { type: 'explain-more'; brief: MoveBrief }
   | { type: 'summary'; summary: GameSummaryInput }
+  /** A question from the handbook: about a passage the reader selected, or about the lesson in general. */
+  | { type: 'guide'; question: string; selection?: string; lesson: { title: string; rule: string; why: string } }
 );
 
 /** SSE `data:` payloads from POST /api/coach. */
