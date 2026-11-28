@@ -603,12 +603,23 @@ export default function App() {
     [patchRecord, runCoach],
   );
 
-  const setDetail = useCallback((detail: 'brief' | 'deep') => {
-    const next = { ...settingsRef.current, detail };
+  const patchSettings = useCallback((patch: Partial<Settings>) => {
+    const next = { ...settingsRef.current, ...patch };
     settingsRef.current = next;
     setSettings(next);
     saveSettings(next);
   }, []);
+  const setDetail = useCallback((detail: 'brief' | 'deep') => patchSettings({ detail }), [patchSettings]);
+
+  // "Tự động": the bot answers by itself shortly after your move has been graded, long enough to
+  // see the note appear.
+  useEffect(() => {
+    if (!settings.autoBot || settings.mode === 'exam' || game.phase !== 'await-continue') return;
+    const t = window.setTimeout(() => {
+      if (gameRef.current.phase === 'await-continue') void botTurn();
+    }, 800);
+    return () => window.clearTimeout(t);
+  }, [settings.autoBot, settings.mode, game.phase, game.records.length, botTurn]);
 
   // ---- game lifecycle ------------------------------------------------------------------------
 
@@ -724,7 +735,7 @@ export default function App() {
     setup: '',
     player: 'Lượt của bạn',
     grading: 'Đang chấm nước đi…',
-    'await-continue': 'Đọc phân tích xong, nhấn Space hoặc Tab để đối thủ đi',
+    'await-continue': settings.autoBot ? 'Đối thủ sắp đi…' : 'Đọc phân tích xong, nhấn Space hoặc Tab để đối thủ đi',
     'bot-thinking': 'Đối thủ đang nghĩ…',
     over: game.resultText ?? 'Ván cờ kết thúc',
   };
@@ -797,8 +808,8 @@ export default function App() {
                 Về thế cờ hiện tại
               </button>
             ) : game.phase === 'await-continue' ? (
-              <button className="primary pulse" onClick={() => void botTurn()}>
-                Đối thủ đi <kbd>Space</kbd>
+              <button className={`primary ${settings.autoBot ? '' : 'pulse'}`} onClick={() => void botTurn()}>
+                Đối thủ đi {!settings.autoBot && <kbd>Space</kbd>}
               </button>
             ) : game.phase === 'over' ? (
               <>
@@ -859,7 +870,14 @@ export default function App() {
         <aside className="sidebar">
           {!(exam && game.phase !== 'over') && (
             <div className="side-head">
-              <span>Phân tích</span>
+              <div className="detail-switch" role="group" aria-label="Cách đối thủ đi">
+                <button className={!settings.autoBot ? 'selected' : ''} onClick={() => patchSettings({ autoBot: false })} title="Đọc phân tích xong, nhấn Space hoặc Tab để đối thủ đi">
+                  Đối thủ: Space
+                </button>
+                <button className={settings.autoBot ? 'selected' : ''} onClick={() => patchSettings({ autoBot: true })} title="Đối thủ tự đi ngay sau khi nước của bạn được chấm">
+                  Tự động
+                </button>
+              </div>
               <div className="detail-switch" role="group" aria-label="Mức phân tích">
                 <button className={settings.detail === 'brief' ? 'selected' : ''} onClick={() => setDetail('brief')} title="Nhận xét ngắn, hiện ngay; AI chỉ nói thêm ở nước sai lầm hoặc thiên tài">
                   Sơ lược

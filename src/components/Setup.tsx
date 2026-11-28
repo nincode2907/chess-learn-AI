@@ -14,10 +14,12 @@ export interface Settings {
   model: string;
   /** Sidebar analysis: short logic-built notes, or the AI coach on every move. */
   detail: 'brief' | 'deep';
+  /** The bot replies by itself after your move instead of waiting for Space / Tab. */
+  autoBot: boolean;
 }
 
 const KEY = 'chess-learn-ai.settings';
-const DEFAULTS: Settings = { color: 'w', level: 1, mode: 'learn', provider: 'claude', model: 'sonnet', detail: 'brief' };
+const DEFAULTS: Settings = { color: 'w', level: 1, mode: 'learn', provider: 'claude', model: 'sonnet', detail: 'brief', autoBot: false };
 
 export function loadSettings(): Settings {
   try {
