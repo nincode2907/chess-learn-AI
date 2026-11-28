@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useMemo, useRef, type ReactNode }
 import type { Grade, MoveBrief } from '../core/types.ts';
 import { GRADE_INFO } from '../core/grade.ts';
 import { allowedSans } from '../core/brief.ts';
+import { lessonForConcept } from '../guide/index.ts';
 import { quickNote } from '../core/quick.ts';
 import { conceptById } from '../core/concepts.ts';
 import { refsFromBrief, refsFromFen, resolveToken, type Resolved, type TextRefs } from '../core/refs.ts';
@@ -15,6 +16,9 @@ export interface BoardHover {
 }
 
 export const BoardHoverContext = createContext<(h: BoardHover | null) => void>(() => undefined);
+
+/** Opens the handbook at a lesson (null: where the reader left off). */
+export const OpenGuideContext = createContext<(lessonId: string | null) => void>(() => undefined);
 
 export type StreamState = 'idle' | 'streaming' | 'done' | 'error';
 
@@ -196,6 +200,7 @@ function MoveCard({
   const b = rec.brief;
   const allowed = useMemo(() => (b ? allowedSans(b) : null), [b]);
   const refs = useMemo(() => (b ? refsFromBrief(b) : null), [b]);
+  const openGuide = useContext(OpenGuideContext);
   const hasCoach = !!rec.coachText || rec.coachState === 'streaming';
   // The logic-built note: always in "Sơ lược", and in "Chuyên sâu" for moves the coach never covered.
   const quick = useMemo(() => (b && (detail === 'brief' || !hasCoach) ? quickNote(b) : ''), [b, detail, hasCoach]);
@@ -235,11 +240,17 @@ function MoveCard({
         <div className="concepts">
           {rec.concepts.map((id) => {
             const c = conceptById(id);
-            return c ? (
+            if (!c) return null;
+            const lesson = lessonForConcept(id);
+            return lesson ? (
+              <button key={id} className="concept" title={`${c.principle} — bấm để mở bài trong cẩm nang`} onClick={() => openGuide(lesson)}>
+                {c.name}
+              </button>
+            ) : (
               <span key={id} className="concept" title={c.principle}>
                 {c.name}
               </span>
-            ) : null;
+            );
           })}
         </div>
       )}
@@ -281,16 +292,44 @@ export function CoachPanel({
   onExplainMore: (ply: number) => void;
   onView: (ply: number) => void;
 }) {
-  const end = useRef<HTMLDivElement>(null);
-  const sig = feed.length + ':' + records.map((r) => r.coachText.length + r.moreText.length).join(',') + feed.map((f) => ('text' in f ? f.text.length : 0)).join(',');
+  const root = useRef<HTMLDivElement>(null);
+  /** True while the reader is at the bottom: new text keeps the view pinned there. */
+  const stuck = useRef(true);
+  const toBottom = () => {
+    const el = root.current;
+    if (el) el.scrollTop = el.scrollHeight;
+  };
+
+  // A new card always scrolls into view.
   useEffect(() => {
-    end.current?.scrollIntoView({ block: 'end', behavior: 'smooth' });
+    stuck.current = true;
+    toBottom();
+  }, [feed.length]);
+
+  // Cards keep growing after they appear (the grade arrives, the note is built, the coach streams),
+  // so follow every size change instead of scrolling once to a height that is about to change.
+  const sig = feed.length + ':' + records.length;
+  useEffect(() => {
+    const el = root.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => {
+      if (stuck.current) toBottom();
+    });
+    for (const child of Array.from(el.children)) ro.observe(child);
+    return () => ro.disconnect();
   }, [sig]);
 
   const lastMoveId = [...feed].reverse().find((f) => f.kind === 'move')?.id;
 
   return (
-    <div className="feed">
+    <div
+      className="feed"
+      ref={root}
+      onScroll={(e) => {
+        const el = e.currentTarget;
+        stuck.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+      }}
+    >
       {feed.length === 0 && (
         <div className="empty">
           Hãy đi nước đầu tiên. Mỗi nước của bạn sẽ được chấm và nhận xét ở đây. Đổi Sơ lược / Chuyên sâu ở góc trên để chọn mức phân tích.
@@ -357,7 +396,6 @@ export function CoachPanel({
           </div>
         );
       })}
-      <div ref={end} />
     </div>
   );
 }

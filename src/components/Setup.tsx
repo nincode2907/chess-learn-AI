@@ -1,5 +1,6 @@
 import { useEffect, useState, type CSSProperties } from 'react';
 import { LEVELS } from '../core/bot.ts';
+import { lessonForConcept } from '../guide/index.ts';
 import { sharedMaia } from '../core/maia.ts';
 import { conceptById } from '../core/concepts.ts';
 import { getDrills, getProfile, getProviders } from '../api.ts';
@@ -46,11 +47,13 @@ export function Setup({
   onStart,
   onReview,
   onDrills,
+  onGuide,
 }: {
   initial: Settings;
   onStart: (s: Settings) => void;
   onReview: (gameId: string) => void;
   onDrills: () => void;
+  onGuide: (lessonId?: string | null) => void;
 }) {
   const [drills, setDrills] = useState<DrillQueue | null>(null);
   const [s, setS] = useState<Settings>(initial);
@@ -84,6 +87,9 @@ export function Setup({
             <h1>Chess Learn AI</h1>
             <div className="brand-sub">Học cờ qua từng nước đi</div>
           </div>
+          <button className="book-btn" onClick={() => onGuide()} title="Cách chơi, mẹo, chiến thuật, chiến lược, tàn cuộc — có ví dụ trên bàn cờ">
+            Cẩm nang
+          </button>
         </header>
 
         <h2>Đối thủ</h2>
@@ -218,9 +224,16 @@ export function Setup({
                 <ul className="weak">
                   {profile.weaknesses.map((w) => {
                     const c = conceptById(w.conceptId);
+                    const lesson = lessonForConcept(w.conceptId);
                     return (
                       <li key={w.conceptId} title={c?.principle}>
-                        <span>{c?.name ?? w.conceptId}</span>
+                        {lesson ? (
+                          <button className="link weak-link" onClick={() => onGuide(lesson)} title="Mở bài này trong cẩm nang">
+                            {c?.name ?? w.conceptId}
+                          </button>
+                        ) : (
+                          <span>{c?.name ?? w.conceptId}</span>
+                        )}
                         <b>{w.count}</b>
                       </li>
                     );

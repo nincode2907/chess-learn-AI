@@ -12,7 +12,8 @@
     "test": "vitest run",
     "setup": "node scripts/setup-engine.mjs",
     "predev": "node scripts/setup-engine.mjs",
-    "prebuild": "node scripts/setup-engine.mjs"
+    "prebuild": "node scripts/setup-engine.mjs",
+    "verify:guide": "node scripts/verify-guide.mjs"
   },
   "dependencies": {
     "chess.js": "^1.4.0",

@@ -1,0 +1,267 @@
+import type { GuidePart } from '../types.ts';
+
+const part: GuidePart = {
+  id: 'thinking',
+  title: 'Quy trình nghĩ mỗi nước',
+  intro: 'Năm thói quen để không mất quân vô lý và không bỏ lỡ cơ hội: quét chiếu-ăn-đe doạ, hỏi đối thủ muốn gì, soát lỗi, đếm quân công thủ và gộp tất cả thành một quy trình bốn bước.',
+  lessons: [
+    {
+      id: 'cct-scan',
+      title: 'Quét chiếu, ăn quân, đe doạ',
+      rule: 'Trước mỗi nước đi, quét theo thứ tự mọi nước chiếu, mọi nước ăn quân, mọi nước đe doạ, của cả bạn lẫn đối thủ.',
+      why: 'Ở trình 800–1400, phần lớn ván **kết thúc bằng một đòn chiến thuật**, và đòn nào cũng bắt đầu từ một nước chiếu, một nước ăn hoặc một đe doạ. Các nước này **bắt đối thủ phải đáp**, nên dễ tính nhất và nguy hiểm nhất.\n\n- **Chiếu**: liệt kê mọi nước chiếu, kể cả nước trông như bỏ quân.\n- **Ăn quân**: quân nào đứng không ai giữ, hoặc bị tấn công nhiều hơn số người bảo vệ?\n- **Đe doạ**: nước nào tạo đòn đôi, ghim, hoặc đe doạ chiếu hết nếu đối thủ không phản ứng?\n\nRồi quét lại cho đối thủ: sau nước tôi định đi, họ có chiếu, ăn hay đe doạ gì?',
+      examples: [
+        {
+          title: 'Chiếu: Mã bắt đôi Vua và Hậu',
+          fen: '4k2r/pppq1p1p/8/8/4N3/8/PPP2PPP/R3KQ2 w - - 0 1',
+          note: 'Nhìn qua chỉ thấy Hậu đen d7 đứng sát Vua. Hãy quét nước chiếu: Mã e4 có nước nào chiếu không?',
+          draw: ['e4f6', 'f6e8:red', 'f6d7:red'],
+          moves: [
+            { san: 'Nf6+', note: 'Mã chiếu Vua e8 và cùng lúc tấn công Hậu d7.' },
+            { san: 'Ke7', note: 'Vua phải chạy. Không còn quân đen nào ăn được Mã f6.' },
+            { san: 'Nxd7', note: 'Trắng ăn Hậu.' },
+            { san: 'Kxd7', note: 'Mã (3) đổi lấy Hậu (9): lời 6 điểm.' },
+          ],
+          claim: { side: 'w', pawns: 6 },
+        },
+        {
+          title: 'Đe doạ: Tốt đi lên bắt đôi hai quân',
+          fen: 'rnbqk2r/pppp1ppp/3bpn2/8/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 0 1',
+          note: 'Tượng d6 và Mã f6 của Đen đang đứng cạnh nhau ngay trước một nước Tốt.',
+          draw: ['e4e5', 'e5d6:red', 'e5f6:red'],
+          moves: [
+            { san: 'e5', note: 'Tốt tấn công cả Tượng d6 và Mã f6. Đen chỉ cứu được một.' },
+            { san: 'Bxe5', note: 'Đen ăn lại Tốt bằng Tượng.' },
+            { san: 'Nxe5', note: 'Mã f3 ăn Tượng: Trắng lời một quân nhẹ, chỉ mất một Tốt.' },
+          ],
+          claim: { side: 'w', pawns: 1.5 },
+        },
+      ],
+      mistakes: [
+        'Chỉ nhìn nước mình muốn đi mà không rà hết các nước chiếu, ăn, đe doạ.',
+        'Bỏ qua nước chiếu "trông vô lý" vì nghĩ nó mất quân.',
+        'Chỉ quét cho mình, quên quét cho đối thủ.',
+      ],
+      ask: ['Mình có nước chiếu nào không? Nước ăn nào? Nước đe doạ nào?', 'Sau nước định đi, đối thủ có nước chiếu, ăn hay đe doạ nào?'],
+      quiz: [
+        {
+          fen: '6k1/ppp2ppp/2q5/3N4/8/8/PPP2PPP/3Q2K1 w - - 0 1',
+          prompt: 'Trắng đi. Quét các nước chiếu và tìm đòn thắng Hậu.',
+          answers: ['Ne7+'],
+          hint: 'Tìm ô mà Mã vừa chiếu Vua g8 vừa tấn công Hậu c6.',
+          explain: 'Ne7+ chiếu Vua g8 và tấn công Hậu c6. Vua chạy, Mã ăn Hậu.',
+          draw: ['d5e7', 'e7g8:red', 'e7c6:red'],
+        },
+        {
+          fen: 'r2q1rk1/ppp2ppp/8/3p4/6b1/8/PPP2PPP/R1BQ1RK1 w - - 0 1',
+          prompt: 'Trắng đi. Quét các nước ăn quân: có quân đen nào không được bảo vệ?',
+          answers: ['Qxg4'],
+          hint: 'Tượng g4 đang tấn công Hậu d1, và không ai bảo vệ nó.',
+          explain: 'Qxg4 ăn Tượng g4 không có ai giữ. Nếu chậm một nước, Bxd1 sẽ ăn Hậu.',
+          draw: ['d1g4', 'g4:red'],
+        },
+      ],
+      concepts: ['checks-captures-threats'],
+    },
+    {
+      id: 'opponent-threat',
+      title: 'Đối thủ muốn gì?',
+      rule: 'Sau mỗi nước của đối thủ, hãy hỏi: nó đe doạ gì, và nếu tôi bỏ qua thì họ đi gì tiếp?',
+      why: 'Đối thủ cũng có kế hoạch. Nước vừa rồi của họ **luôn có lý do**: đe doạ ăn quân, chiếu hết, mở đường cho quân sau, hay chuẩn bị một nước kế. Nếu bạn chỉ lo kế hoạch của mình, bạn sẽ ăn đòn vào lúc bất ngờ nhất.\n\nHỏi ba câu:\n- Quân vừa đi tấn công ô nào, và nó mở đường cho quân nào phía sau?\n- Nếu tôi đi một nước vô thưởng vô phạt, họ đi gì mạnh nhất?\n- Đe doạ đó là mất quân, chiếu hết, hay chỉ là mất nhịp?\n\nNếu có đe doạ, tìm nước vừa **dập** đe doạ vừa **có ích** cho mình, như phát triển quân hoặc tấn công lại.',
+      examples: [
+        {
+          title: 'Hậu trắng nhắm f7',
+          fen: 'r1bqkbnr/pppp1ppp/2n5/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR b KQkq - 3 3',
+          note: 'Trắng vừa đi Qh5. Hậu và Tượng cùng nhắm vào f7, ô chỉ có Vua giữ. Đe doạ: Qxf7#.',
+          draw: ['h5f7:red', 'c4f7:red'],
+          moves: [
+            { san: 'g6', note: 'Dập đe doạ bằng cách tấn công Hậu, Hậu phải rời h5.' },
+            { san: 'Qf3', note: 'Hậu vẫn nhắm f7 qua cột f.' },
+            { san: 'Nf6', note: 'Mã đen chặn cột f và phát triển quân cùng lúc.', draw: ['f6f3'] },
+          ],
+          claim: { side: 'b', pawns: -0.8 },
+        },
+        {
+          title: 'Xe đen nhắm hàng cuối',
+          fen: '3r2k1/1p3ppp/8/8/8/8/1R3PPP/6K1 w - - 0 1',
+          note: 'Đen vừa đặt Xe lên d8. Vua trắng g1 bị chính ba Tốt chắn lối thoát. Đe doạ: Rd1#.',
+          draw: ['d8d1:red', 'g1:red'],
+          moves: [
+            { san: 'Rxb7', note: 'Ăn Tốt trông hấp dẫn nhưng bỏ qua đe doạ.' },
+            { san: 'Rd1#', note: 'Xe trắng ở b7, không còn giữ hàng cuối. Chiếu hết.', draw: ['d1g1:red'] },
+          ],
+          claim: { side: 'b', pawns: 100 },
+        },
+      ],
+      mistakes: [
+        'Không nhìn nước vừa rồi của đối thủ mà đi tiếp "kế hoạch của mình".',
+        'Chỉ nhìn quân vừa đi, quên nó đã mở đường cho quân khác.',
+        'Dập đe doạ bằng nước thụ động trong khi có nước vừa dập vừa phát triển.',
+      ],
+      ask: ['Quân vừa đi đang tấn công ô nào? Nó mở đường cho quân nào?', 'Nếu tôi đi "pass", họ làm gì mạnh nhất?'],
+      quiz: [
+        {
+          fen: 'r1bqkb1r/pppp1ppp/2n2n2/4p1N1/2B1P3/8/PPPP1PPP/RNBQK2R b KQkq - 5 4',
+          prompt: 'Đen đi. Trắng vừa đưa Mã lên g5. Họ đe doạ gì và Đen phải làm gì?',
+          answers: ['d5'],
+          hint: 'Mã g5 và Tượng c4 cùng nhắm f7. Nước nào chặn đường chéo c4-f7?',
+          explain: 'd5 chặn Tượng c4 và đẩy nó vào thế bị tấn công. Sau exd5 Đen đáp Na5 để đuổi Tượng.',
+          draw: ['d7d5', 'c4f7:red', 'g5f7:red'],
+        },
+      ],
+      concepts: ['prophylaxis'],
+    },
+    {
+      id: 'blunder-check',
+      title: 'Soát lỗi trước khi buông quân',
+      rule: 'Trước khi buông tay: sau nước này quân nào của tôi không được bảo vệ, và đối thủ có nước chiếu hoặc ăn quân nào?',
+      why: 'Đa số quân bị mất không vì đối thủ giỏi mà vì **mình không nhìn lại sau khi đi**. Trước khi nhấc tay, đặt mình vào chỗ đối thủ và quét lại: chiếu, ăn, đe doạ của HỌ sau nước của bạn.\n\n- Ô đến có bị Tốt hay quân rẻ hơn tấn công không?\n- Quân vừa đi có bỏ rơi quân nào đang nhờ nó bảo vệ không?\n- Có quân nào của tôi không ai giữ, kể cả quân xa?\n- Đối thủ có **nước chiếu** nào (kể cả nước xen giữa)? Vua tôi có ô thoát không?\n\nNếu một nước thua quân, bạn thấy nó trong **mười giây** soát lỗi.',
+      examples: [
+        {
+          title: 'Ô f5 bị Tốt e6 canh',
+          fen: 'r4rk1/ppq2ppp/4pn2/8/3N4/8/PP2QPPP/R2R2K1 w - - 0 1',
+          note: 'Mã d4 có thể nhảy f5, nhắm vào Vua và ô e7, g7. Nhưng hãy soát lại: ô f5 do quân nào của Đen khống chế?',
+          draw: ['d4f5', 'e6f5:red'],
+          moves: [
+            { san: 'Nf5', note: 'Nước trông mạnh. Soát lỗi thì thấy Tốt e6 canh f5.' },
+            { san: 'exf5', note: 'Tốt đen ăn Mã: Trắng mất một quân nhẹ, không nhận được gì.' },
+          ],
+          claim: { side: 'b', pawns: 2.5 },
+        },
+        {
+          title: 'Bẫy Voi: nước chiếu xen giữa',
+          fen: 'r1bqkb1r/pppn1ppp/5n2/3p2B1/3P4/2N5/PP2PPPP/R2QKBNR w KQkq - 0 6',
+          note: 'Trắng thấy Tốt d5 đen không có ai giữ và Mã c3 ăn được. Bẫy: Đen sẽ ăn lại, rồi "bỏ" Hậu để chiếu.',
+          draw: ['c3d5', 'g5d8:red'],
+          moves: [
+            { san: 'Nxd5', note: 'Trắng ăn Tốt. Bước soát lỗi quên mất thế Hậu d8.' },
+            { san: 'Nxd5', note: 'Mã f6 của Đen ăn lại Mã d5.' },
+            { san: 'Bxd8', note: 'Trắng ăn Hậu, tưởng thắng lớn.' },
+            { san: 'Bb4+', note: 'Nước chiếu xen giữa: Tượng f8 chiếu Vua e1 và còn đe doạ Hậu trắng.', draw: ['b4e1:red', 'b4d2:blue'] },
+            { san: 'Qd2', note: 'Trắng chặn bằng Hậu.' },
+            { san: 'Bxd2+', note: 'Tượng ăn Hậu.' },
+            { san: 'Kxd2', note: 'Vua ăn Tượng.' },
+            { san: 'Kxd8', note: 'Vua đen ăn Tượng trắng d8: Đen lời một Mã.' },
+          ],
+          claim: { side: 'b', pawns: 1.5 },
+        },
+      ],
+      mistakes: [
+        'Nhìn kỹ quân định ăn nhưng không nhìn xem quân nào bị bỏ rơi.',
+        'Chỉ soát nước ăn của đối thủ, quên soát nước chiếu.',
+        'Cho rằng "đối thủ chắc không thấy" thay vì giả định họ thấy nước mạnh nhất.',
+      ],
+      ask: ['Sau nước này, quân nào của tôi không có ai bảo vệ?', 'Đối thủ có nước chiếu hoặc ăn nào làm thế cờ đổi hướng?'],
+      quiz: [
+        {
+          fen: 'rn1qkbnr/ppp2p1p/3p2p1/4N3/2B1P1b1/2N5/PPPP1PPP/R1BQK2R b KQkq - 0 5',
+          prompt: 'Đen đi. Hậu trắng d1 đang bị Tượng g4 tấn công. Ăn Hậu ngay thì sao?',
+          answers: ['dxe5', 'Be6'],
+          hint: 'Trước khi Bxd1, hãy tìm nước chiếu của Trắng: Tượng c4 nhìn xuống đâu?',
+          explain: 'Bxd1? Bxf7+ Ke7 Nd5#. Trắng chiếu xen giữa rồi chiếu hết. Đen nên dxe5 và chấp nhận đổi quân, hoặc Be6.',
+          draw: ['c4f7:red', 'c3d5:red'],
+        },
+      ],
+      concepts: ['hanging-piece'],
+    },
+    {
+      id: 'count-attackers',
+      title: 'Đếm quân công, quân thủ và thứ tự ăn',
+      rule: 'Trước khi ăn hoặc đặt quân vào một ô, đếm quân tấn công và quân bảo vệ ô đó, rồi cộng điểm theo thứ tự ăn: quân rẻ nhất ăn trước.',
+      why: 'Mỗi ô có **số quân tấn công** và **số quân bảo vệ**. Chuỗi ăn diễn ra như sau: bên mở đầu ăn bằng quân **rẻ nhất**, bên kia ăn lại bằng quân rẻ nhất còn lại, và mỗi bên **dừng lại** khi ăn tiếp là lỗ.\n\n- Quân tấn công nhiều hơn quân bảo vệ và quân mở đầu rẻ thì thường thắng một quân.\n- Quân đứng sau (Xe sau Xe, Hậu sau Xe) cũng tính khi quân trước đã ăn.\n- Quân bị ghim hoặc đang gánh việc khác có thể không bảo vệ được.\n\nCuối cùng cộng điểm: quân mình ăn được trừ quân mình sẽ mất.',
+      examples: [
+        {
+          title: 'Hai quân công đấu một quân thủ',
+          fen: '3rk3/ppp2ppp/2n5/4p3/8/3P1N2/PPP2PPP/4RK2 w - - 0 1',
+          note: 'Tốt e5 được Mã c6 bảo vệ (1). Trắng tấn công bằng Mã f3 và Xe e1 (2). Mã đi trước vì rẻ hơn.',
+          draw: ['f3e5', 'e1e5', 'c6e5:red'],
+          moves: [
+            { san: 'Nxe5', note: 'Mã ăn Tốt trước.' },
+            { san: 'Nxe5', note: 'Mã đen ăn lại.' },
+            { san: 'Rxe5+', note: 'Xe ăn nốt Mã đen, còn chiếu Vua. Trắng lời một Tốt.' },
+          ],
+          claim: { side: 'w', pawns: 1 },
+        },
+        {
+          title: 'Hai công, hai thủ: đừng bắt đầu',
+          fen: '6k1/ppp2ppp/2nb4/4p3/8/5N2/PPP2PPP/4RK2 w - - 0 1',
+          note: 'Bây giờ Tốt e5 có hai người giữ: Mã c6 và Tượng d6. Trắng vẫn hai quân công. Hãy tính cả chuỗi.',
+          draw: ['f3e5', 'e1e5', 'c6e5:red', 'd6e5:red'],
+          moves: [
+            { san: 'Nxe5', note: 'Trắng ăn Tốt (+1).' },
+            { san: 'Nxe5', note: 'Đen ăn lại Mã (-3).' },
+            { san: 'Rxe5', note: 'Trắng ăn Mã (+3).' },
+            { san: 'Bxe5', note: 'Đen ăn Xe (-5). Tổng: Trắng nhận 4, trả 8. Lẽ ra nên dừng sau nước thứ hai.' },
+          ],
+          claim: { side: 'b', pawns: 2 },
+        },
+      ],
+      mistakes: [
+        'Chỉ đếm số quân mà quên giá trị: Xe ăn đầu rồi bị ăn lại bằng Mã là lỗ.',
+        'Quên quân đứng sau trong cùng đường (Xe sau Hậu, hai Xe chồng nhau).',
+        'Tiếp tục chuỗi ăn dù mỗi nước chỉ làm mình lỗ thêm.',
+      ],
+      ask: ['Ô này bị mấy quân tấn công và mấy quân bảo vệ?', 'Nếu cả chuỗi diễn ra, tổng điểm tôi nhận so với tổng điểm tôi trả?', 'Quân rẻ nhất của tôi đã ăn đầu tiên chưa?'],
+      quiz: [
+        {
+          fen: 'r5k1/ppp2ppp/2n5/4p3/8/5N2/PPP2PPP/4RK2 w - - 0 1',
+          prompt: 'Trắng đi. Chọn quân ăn Tốt e5 đúng thứ tự.',
+          answers: ['Nxe5'],
+          hint: 'Ô e5 có hai quân tấn công và một quân bảo vệ. Quân nào rẻ hơn thì ăn trước.',
+          explain: 'Nxe5 Nxe5 Rxe5: Trắng ăn Tốt, đổi Mã lấy Mã. Nếu Rxe5? Nxe5 Nxe5 thì Xe (5) đổi lấy Tốt và Mã: lỗ.',
+          draw: ['f3e5', 'c6e5:red'],
+        },
+      ],
+      concepts: ['count-attackers-defenders'],
+    },
+    {
+      id: 'move-routine',
+      title: 'Quy trình bốn bước cho mỗi nước',
+      rule: 'Mỗi nước đi đủ bốn bước: (1) đối thủ đe doạ gì, (2) mình có chiếu, ăn, đe doạ nào, (3) chọn nước làm quân tệ nhất tốt lên, (4) soát lỗi trước khi buông tay.',
+      why: 'Không cần nghĩ nhiều hơn, chỉ cần nghĩ **đúng thứ tự**.\n\n1. **Đối thủ đe doạ gì?** Nước vừa rồi của họ nhắm vào đâu?\n2. **Chiếu, ăn, đe doạ của mình.** Có đòn thắng quân không?\n3. **Ứng viên:** nếu không có đòn, tìm quân kém nhất của mình (chưa phát triển, bị chặn) và đưa nó đến chỗ tốt. Chọn tối đa hai ba nước.\n4. **Soát lỗi:** quân nào của tôi treo, đối thủ có chiếu hay ăn gì sau nước này?\n\n**Khi nào dành thêm thời gian:** có chiếu, ăn hoặc đòn đôi trên bàn; sắp đổi quân; đối thủ vừa đi một nước lạ; có hơn một nước hấp dẫn. Khai cuộc thuộc lòng, hoặc nước duy nhất, thì đi nhanh nhưng vẫn soát lỗi.',
+      examples: [
+        {
+          title: 'Bẫy Legal qua bốn bước',
+          fen: 'rn1qkbnr/ppp2p1p/3p2p1/4N3/2B1P1b1/2N5/PPPP1PPP/R1BQK2R b KQkq - 0 5',
+          note: 'Đen vừa bị Mã trắng nhảy e5. Bước 1: Mã e5 tấn công Tượng g4 và f7. Bước 2: Đen có Bxd1 ăn Hậu! Bước 4 là bước quyết định.',
+          draw: ['e5g4:red', 'e5f7:red', 'c4f7:red', 'g4d1:yellow'],
+          moves: [
+            { san: 'Bxd1', note: 'Bước 2 cho thấy ăn Hậu. Soát lỗi (bước 4): Trắng có chiếu nào không?' },
+            { san: 'Bxf7+', note: 'Tượng c4 chiếu Vua. Đây là nước chiếu mà người chơi bỏ qua.', draw: ['c4f7', 'f7e8:red'] },
+            { san: 'Ke7', note: 'Vua chỉ còn ô này.' },
+            { san: 'Nd5#', note: 'Chiếu hết. Soát lỗi thấy trước điều này thì Đen chọn dxe5.', draw: ['d5e7:red'] },
+          ],
+          claim: { side: 'w', pawns: 100 },
+        },
+        {
+          title: 'Nước thụ động nhưng đúng',
+          fen: '3r2k1/1p3ppp/8/8/8/8/1R3PPP/6K1 w - - 0 1',
+          note: 'Bước 1: Đen đe doạ Rd1#. Bước 2: Rxb7 ăn Tốt nhưng thua ngay. Bước 3: cần ô thoát cho Vua. Bước 4: h4 không bị chiếu hoặc ăn gì ngay.',
+          draw: ['d8d1:red', 'h2h4'],
+          moves: [{ san: 'h4', note: 'Vua g1 có ô h2 thoát. Thế cờ vẫn hơi khó nhưng không thua ngay.' }],
+          claim: { side: 'w', pawns: -1 },
+        },
+      ],
+      mistakes: [
+        'Đi theo thói quen khi thế cờ có chiếu hoặc ăn quân trên bàn.',
+        'Bỏ bước 1: chỉ nhìn kế hoạch của mình.',
+        'Dành hết thời gian cho nước đầu tiên của ván rồi vội vã ở trung cuộc.',
+        'Bỏ bước 4 vì "chắc không sao".',
+      ],
+      ask: ['Đối thủ muốn gì sau nước vừa rồi?', 'Mình có chiếu, ăn, đe doạ nào?', 'Quân tệ nhất của mình là quân nào, đưa nó đi đâu?', 'Sau nước này, quân nào treo, họ có chiếu hay ăn nào?'],
+      quiz: [
+        {
+          fen: 'r1bqkbnr/pppp1ppp/2n5/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR b KQkq - 3 3',
+          prompt: 'Đen đi. Áp dụng bốn bước: Trắng đe doạ gì? Nước nào dập đe doạ và có ích?',
+          answers: ['g6', 'Qe7', 'Nh6', 'Qf6'],
+          hint: 'Đe doạ là Qxf7#. Nước nào vừa giữ f7 vừa tấn công Hậu hoặc phát triển?',
+          explain: 'g6 đuổi Hậu. Qe7, Nh6 hoặc Qf6 cũng giữ được f7. Nước Nf6?? bỏ qua đe doạ và thua do Qxf7#.',
+          draw: ['h5f7:red', 'g7g6'],
+        },
+      ],
+      concepts: ['checks-captures-threats', 'prophylaxis', 'hanging-piece', 'piece-activity'],
+    },
+  ],
+};
+
+export default part;

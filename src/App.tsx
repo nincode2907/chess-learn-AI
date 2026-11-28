@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Chess } from 'chess.js';
 import { Board, type Arrow } from './components/Board.tsx';
-import { BoardHoverContext, CoachPanel, stripConcepts, type BoardHover, type FeedItem, type MoveRecord, type StreamState, type SummaryStats } from './components/CoachPanel.tsx';
+import { BoardHoverContext, CoachPanel, stripConcepts, type BoardHover, type FeedItem, type MoveRecord, type StreamState, type SummaryStats, OpenGuideContext } from './components/CoachPanel.tsx';
+import { Guide } from './components/Guide.tsx';
 import { Review } from './components/Review.tsx';
 import { Drills } from './components/Drills.tsx';
 import { Setup, loadSettings, saveSettings, type Settings } from './components/Setup.tsx';
@@ -88,7 +89,10 @@ export default function App() {
   /** A move or square the pointer rests on in the coach's text. */
   const [hover, setHover] = useState<BoardHover | null>(null);
   /** Which screen is showing besides the game itself. */
-  const [view, setView] = useState<{ name: 'play' } | { name: 'review'; id: string } | { name: 'drills' }>({ name: 'play' });
+  const [view, setView] = useState<{ name: 'play' } | { name: 'review'; id: string } | { name: 'drills' } | { name: 'guide'; lesson: string | null }>({ name: 'play' });
+  const viewRef = useRef(view.name);
+  viewRef.current = view.name;
+  const openGuide = useCallback((lesson: string | null = null) => setView({ name: 'guide', lesson }), []);
   /** Id of the finished game once it is stored and can be reviewed. */
   const [savedGameId, setSavedGameId] = useState<string | null>(null);
 
@@ -652,6 +656,7 @@ export default function App() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Tab' && e.key !== ' ') return;
+      if (viewRef.current !== 'play') return;
       const el = e.target as HTMLElement | null;
       const typing = el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT');
       if (gameRef.current.phase !== 'await-continue') return;
@@ -727,6 +732,9 @@ export default function App() {
   if (view.name === 'review') {
     return <Review gameId={view.id} onExit={() => setView({ name: 'play' })} />;
   }
+  if (view.name === 'guide') {
+    return <Guide onExit={() => setView({ name: 'play' })} initialLesson={view.lesson} exitLabel={game.phase === 'setup' ? '‹ Về sảnh' : '‹ Quay lại ván cờ'} />;
+  }
   if (view.name === 'drills') {
     return <Drills onExit={() => setView({ name: 'play' })} provider={settings.provider} model={settings.model} />;
   }
@@ -737,6 +745,7 @@ export default function App() {
         onStart={startGame}
         onReview={(id) => setView({ name: 'review', id })}
         onDrills={() => setView({ name: 'drills' })}
+        onGuide={openGuide}
       />
     );
   }
@@ -757,6 +766,9 @@ export default function App() {
           {exam && <span className="tag">Thi đấu</span>}
         </div>
         <div className={`status status-${game.phase}`}>{viewed ? 'Đang xem lại một nước cũ' : status[game.phase]}</div>
+        <button className="book-btn" onClick={() => openGuide()} title="Mở cẩm nang: cách chơi, chiến thuật, chiến lược (ván cờ được giữ nguyên)">
+          Cẩm nang
+        </button>
         <SoundToggle />
       </header>
 
@@ -866,6 +878,7 @@ export default function App() {
             </div>
           ) : (
             <BoardHoverContext.Provider value={setHover}>
+              <OpenGuideContext.Provider value={openGuide}>
               <CoachPanel
                 feed={game.feed}
                 records={game.records}
@@ -875,6 +888,7 @@ export default function App() {
                 onExplainMore={explainMore}
                 onView={(ply) => update((s) => ({ ...s, viewPly: ply === s.records.length - 1 ? null : ply }))}
               />
+              </OpenGuideContext.Provider>
             </BoardHoverContext.Provider>
           )}
           {!exam && game.phase !== 'over' && (
