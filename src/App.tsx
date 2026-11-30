@@ -761,6 +761,13 @@ export default function App() {
   // position it belongs to.
   const hoverElsewhere = !!hover?.fen && hover.fen !== boardFen;
   const shownFen = hoverElsewhere ? hover!.fen! : boardFen;
+  // The grade of the move on the board, shown wherever its notes are shown.
+  const gradeKey = shown?.brief?.grade.grade;
+  const badge = useMemo(() => {
+    if (!gradeKey || !shown || hoverElsewhere || !((!exam && settings.detail !== 'off') || game.phase === 'over')) return null;
+    const g = GRADE_INFO[gradeKey];
+    return { square: shown.uci.slice(2, 4), symbol: g.symbol, color: g.color };
+  }, [gradeKey, shown, hoverElsewhere, exam, settings.detail, game.phase]);
   const shownArrows = useMemo<Arrow[]>(
     () => (hover ? (hoverElsewhere ? hover.arrows : [...arrows, ...hover.arrows]) : arrows),
     [arrows, hover, hoverElsewhere],
@@ -848,6 +855,7 @@ export default function App() {
               interactive={game.phase === 'player' && !viewed && !hoverElsewhere}
               lastMove={hoverElsewhere ? null : lastMove}
               arrows={shownArrows}
+              badge={badge}
               onMove={(uci) => void playerMove(uci)}
             />
           </div>

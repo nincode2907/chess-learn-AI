@@ -37,7 +37,7 @@ Lần chạy đầu `npm run dev` tự tải model **Maia-3 (~46 MB)** về `pub
 
 Trong ván:
 
-1. Bạn đi một nước. Sidebar bên phải chấm loại nước (Thiên tài, Tốt nhất, Xuất sắc, Tốt, Thiếu chính xác, Sai lầm, Sai lầm nghiêm trọng), cơ hội thắng trước và sau, nước tốt hơn và biến chính.
+1. Bạn đi một nước. Biểu tượng chấm (!!, ★, !, ✓, ?!, ?, ??) hiện ngay ở góc ô quân vừa đi (cả nước của bot; ẩn khi chọn Tắt hoặc đang Thi đấu). Sidebar bên phải chấm loại nước (Thiên tài, Tốt nhất, Xuất sắc, Tốt, Thiếu chính xác, Sai lầm, Sai lầm nghiêm trọng), cơ hội thắng trước và sau, nước tốt hơn và biến chính.
 2. Đọc xong, nhấn **Space** hoặc **Tab** để đối thủ đi. Nước của bot cũng được phân tích. (Hoặc bật **Tự động** ở góc sidebar để bot tự đi sau khoảng 0,8 giây.)
 3. Rê chuột vào một nước hay một ô trong lời giảng (ví dụ `Nf3`, `e5`) để thấy mũi tên hoặc ô đó trên bàn cờ.
 

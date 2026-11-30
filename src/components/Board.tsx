@@ -22,6 +22,8 @@ interface Props {
   interactive: boolean;
   lastMove: [string, string] | null;
   arrows: Arrow[];
+  /** Grade mark drawn in the corner of a square, like the icon chess sites put on the last move. */
+  badge?: { square: string; symbol: string; color: string } | null;
   onMove: (uci: string) => void;
 }
 
@@ -32,7 +34,7 @@ const PROMOTIONS = [
   { role: 'n', label: 'Mã', glyph: '♞' },
 ];
 
-export function Board({ fen, orientation, interactive, lastMove, arrows, onMove }: Props) {
+export function Board({ fen, orientation, interactive, lastMove, arrows, badge, onMove }: Props) {
   const el = useRef<HTMLDivElement>(null);
   const api = useRef<Api | null>(null);
   const onMoveRef = useRef(onMove);
@@ -104,8 +106,17 @@ export function Board({ fen, orientation, interactive, lastMove, arrows, onMove 
       dest: a.to as Key | undefined,
       brush: a.brush,
     }));
+    if (badge) {
+      const size = badge.symbol.length > 1 ? 20 : 25;
+      shapes.push({
+        orig: badge.square as Key,
+        customSvg: {
+          html: `<circle cx="79" cy="21" r="20" fill="${badge.color}" stroke="#0007" stroke-width="2.5"/><text x="79" y="21" fill="#fff" font-family="-apple-system,BlinkMacSystemFont,Helvetica,Arial,sans-serif" font-size="${size}" font-weight="800" text-anchor="middle" dominant-baseline="central">${badge.symbol}</text>`,
+        },
+      });
+    }
     api.current?.setAutoShapes(shapes);
-  }, [arrows, fen]);
+  }, [arrows, fen, badge?.square, badge?.symbol, badge?.color]);
 
   return (
     <div className="board-wrap">
