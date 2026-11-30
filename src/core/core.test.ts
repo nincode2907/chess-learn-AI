@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Chess } from 'chess.js';
-import type { EngineLine, PositionEval } from './types.ts';
+import type { EngineLine, PositionEval, SavedMove } from './types.ts';
+import { assess, compare } from './assessment.ts';
 import { cpToWin, estimateElo, gameAccuracy, gradeMove, lineWin, mateToCp, moveAccuracy } from './grade.ts';
 import { analyzeMove, analyzePosition, describeLineFacts, isSacrifice } from './features.ts';
 import { CONCEPTS, conceptById } from './concepts.ts';
@@ -345,5 +346,53 @@ describe('quickNote', () => {
     expect(note).toContain('Hãy tìm nước trừng phạt');
     expect(note).not.toContain('Nxe5');
     expect(wantsAutoCoach(b)).toBe(false);
+  });
+});
+
+describe('assessment', () => {
+  const mk = (list: [string, boolean, number | null, number | null][]): SavedMove[] =>
+    list.map(([uci, isPlayer, playerWin, winDrop], ply) => ({
+      ply, san: uci, uci, isPlayer, playerWin, grade: winDrop === null ? null : 'good', winDrop, bestSan: null, bestUci: null, coachText: '', concepts: [],
+    }));
+  // 1.e4 e5 2.Nf3 Nc6 3.Bb5 a6 4.Ba4 Nf6 5.O-O Be7 (white = player)
+  const game = mk([
+    ['e2e4', true, 52, 0], ['e7e5', false, 51, 1], ['g1f3', true, 52, 0], ['b8c6', false, 52, 0],
+    ['f1b5', true, 53, 0], ['a7a6', false, 55, 2], ['b5a4', true, 54, 1], ['g8f6', false, 53, 1],
+    ['e1g1', true, 54, 0], ['f8e7', false, 53, 0],
+  ]);
+
+  it('scores a clean game high and leaves criteria without samples empty', () => {
+    const a = assess({ moves: game, accuracy: 96, result: 'draw' });
+    expect(a.scores.accuracy).toBe(96);
+    expect(a.scores.opening).toBeGreaterThanOrEqual(95);
+    expect(a.scores.tactics).toBe(100);
+    expect(a.scores.conversion).toBeNull();
+    expect(a.scores.resilience).toBeNull();
+    expect(a.scores.endgame).toBeNull();
+  });
+
+  it('counts a blunder against tactics and an ignored bot error as a missed chance', () => {
+    const bad = mk([
+      ['e2e4', true, 52, 0], ['e7e5', false, 51, 1], ['g1f3', true, 52, 0], ['b8c6', false, 52, 0],
+      ['f1c4', true, 51, 1], ['f8c5', false, 50, 1], ['b1c3', true, 49, 1], ['g8f6', false, 49, 0],
+      ['d2d3', true, 30, 19], ['h7h6', false, 55, 20], ['c1e3', true, 46, 9],
+    ]);
+    const a = assess({ moves: bad, accuracy: 70, result: 'loss' });
+    expect(a.scores.tactics!).toBeLessThan(75);
+    expect(a.detail.tactics).toContain('1 lần mất thế nặng, tận dụng 0/1');
+  });
+
+  it('compares with earlier exam games and ignores differences under five points', () => {
+    const cur = assess({ moves: game, accuracy: 90, result: 'draw' });
+    const old = (acc: number, botElo: number) => ({
+      id: 'x', endedAt: '', botLevel: 1, botElo, result: 'draw' as const,
+      assessment: { ...cur, scores: { ...cur.scores, accuracy: acc, tactics: 60 } },
+    });
+    const c = compare(cur, 800, [old(88, 800), old(70, 1100)]);
+    expect(c.previous?.assessment.scores.accuracy).toBe(88);
+    expect(c.average?.accuracy).toBe(79);
+    expect(c.best).toBe('tactics');
+    expect(c.differentBot).toBe(false);
+    expect(compare(cur, 800, []).average).toBeNull();
   });
 });

@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useRef, type ReactNode } from 'react';
+import { AssessmentCard, type AssessmentView } from './AssessmentCard.tsx';
 import type { Grade, MoveBrief } from '../core/types.ts';
 import { GRADE_INFO } from '../core/grade.ts';
 import { allowedSans } from '../core/brief.ts';
@@ -53,6 +54,8 @@ export interface SummaryStats {
   /** Null when the game was too short to say anything. */
   estimatedElo: number | null;
   counts: Record<Grade, number>;
+  /** Exam games only: the personal assessment and how it compares with earlier exam games. */
+  assessment?: AssessmentView;
 }
 
 const SAN_RE = /^(?:O-O(?:-O)?|[KQRBN][a-h]?[1-8]?x?[a-h][1-8]|[a-h]x[a-h][1-8](?:=[QRBN])?)[+#]?$/;
@@ -392,6 +395,7 @@ export function CoachPanel({
                 </span>
               ))}
             </div>
+            {item.stats.assessment && <AssessmentCard view={item.stats.assessment} />}
             <CoachText text={item.text} allowed={null} streaming={item.state === 'streaming'} />
           </div>
         );

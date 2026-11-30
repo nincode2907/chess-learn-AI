@@ -5,6 +5,8 @@ import { dirname, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
 import type {
+  Assessment,
+  AssessmentHistoryItem,
   Drill,
   DrillQueue,
   DrillResult,
@@ -67,6 +69,8 @@ function open(): DatabaseSync {
   // `moves` simply has no review, and an old mistake is due straight away with no repetitions.
   addColumn(db, 'games', 'moves', 'TEXT');
   addColumn(db, 'games', 'rated', 'INTEGER NOT NULL DEFAULT 1');
+  addColumn(db, 'games', 'mode', "TEXT NOT NULL DEFAULT 'learn'");
+  addColumn(db, 'games', 'assessment', 'TEXT');
   addColumn(db, 'mistakes', 'best_san', 'TEXT');
   addColumn(db, 'mistakes', 'best_uci', 'TEXT');
   addColumn(db, 'mistakes', 'reps', 'INTEGER NOT NULL DEFAULT 0');
@@ -102,18 +106,20 @@ export function saveGame(g: SavedGame): void {
   d.exec('BEGIN');
   try {
     d.prepare(
-      `INSERT INTO games (id, started_at, ended_at, player_color, bot_level, bot_elo, result, accuracy, estimated_elo, counts, pgn, moves, rated)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `INSERT INTO games (id, started_at, ended_at, player_color, bot_level, bot_elo, result, accuracy, estimated_elo, counts, pgn, moves, rated, mode, assessment)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(id) DO UPDATE SET
          started_at = excluded.started_at, ended_at = excluded.ended_at, player_color = excluded.player_color,
          bot_level = excluded.bot_level, bot_elo = excluded.bot_elo, result = excluded.result,
          accuracy = excluded.accuracy, estimated_elo = excluded.estimated_elo, counts = excluded.counts, pgn = excluded.pgn,
-         moves = excluded.moves, rated = excluded.rated`,
+         moves = excluded.moves, rated = excluded.rated, mode = excluded.mode, assessment = excluded.assessment`,
     ).run(
       g.id, g.startedAt, g.endedAt, g.playerColor, g.botLevel, g.botElo, g.result, g.accuracy, g.estimatedElo,
       JSON.stringify(g.counts ?? {}), g.pgn,
       Array.isArray(g.moves) ? JSON.stringify(g.moves) : null,
       g.rated === false ? 0 : 1,
+      g.mode === 'exam' ? 'exam' : 'learn',
+      g.assessment ? JSON.stringify(g.assessment) : null,
     );
 
     const existing = new Map<number, number>();
@@ -160,6 +166,8 @@ interface GameRow {
   pgn: string;
   moves: string | null;
   rated: number;
+  mode: string;
+  assessment: string | null;
 }
 
 export function listGames(limit: number): GameListItem[] {
@@ -182,6 +190,21 @@ export function listGames(limit: number): GameListItem[] {
       hasMoves: moveCount > 0,
     };
   });
+}
+
+/** Finished exam games that have an assessment, most recent first. */
+export function getAssessments(limit: number): AssessmentHistoryItem[] {
+  const d = open();
+  const rows = d
+    .prepare(`SELECT id, ended_at, bot_level, bot_elo, result, assessment FROM games WHERE mode = 'exam' AND assessment IS NOT NULL AND result != 'unfinished' ORDER BY ended_at DESC LIMIT ?`)
+    .all(limit) as unknown as { id: string; ended_at: string; bot_level: number; bot_elo: number; result: string; assessment: string }[];
+  const out: AssessmentHistoryItem[] = [];
+  for (const r of rows) {
+    const assessment = parseJson<Assessment | null>(r.assessment, null);
+    if (!assessment?.scores) continue;
+    out.push({ id: r.id, endedAt: r.ended_at, botLevel: r.bot_level, botElo: r.bot_elo, result: r.result as SavedGame['result'], assessment });
+  }
+  return out;
 }
 
 export function getGame(id: string): SavedGame | null {
@@ -217,7 +240,10 @@ export function getGame(id: string): SavedGame | null {
     pgn: r.pgn,
     mistakes,
     rated: r.rated !== 0,
+    mode: r.mode === 'exam' ? 'exam' : 'learn',
   };
+  const assessment = parseJson<Assessment | null>(r.assessment, null);
+  if (assessment) game.assessment = assessment;
   if (Array.isArray(moves)) game.moves = moves;
   return game;
 }

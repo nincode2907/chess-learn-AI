@@ -1,8 +1,8 @@
 // Local-only HTTP server: the coach (SSE), saved games and the player's profile.
 import { createServer } from 'node:http';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { GUIDE_PROMPT, SYSTEM_PROMPT, buildUserMessage, parseReply, tidy, visiblePart, wantsConcepts } from './coach.ts';
-import { closeDb, getDrills, getGame, getProfile, listGames, recordDrillResult, saveGame } from './db.ts';
+import { ASSESS_PROMPT, GUIDE_PROMPT, SYSTEM_PROMPT, buildUserMessage, parseReply, tidy, visiblePart, wantsConcepts } from './coach.ts';
+import { closeDb, getAssessments, getDrills, getGame, getProfile, listGames, recordDrillResult, saveGame } from './db.ts';
 import { ClaudeProvider, CodexProvider, createProviders, onPath } from './providers.ts';
 import type { CoachEvent, CoachRequest, ProviderStatus, SavedGame } from '../src/core/types.ts';
 
@@ -88,7 +88,7 @@ function providerStatus(): ProviderStatus[] {
   ];
 }
 
-const COACH_TYPES = new Set(['move', 'hint', 'ask', 'explain-more', 'summary', 'guide']);
+const COACH_TYPES = new Set(['move', 'hint', 'ask', 'explain-more', 'summary', 'guide', 'assessment']);
 
 function validateCoach(body: any): CoachRequest {
   if (!body || typeof body !== 'object') throw new HttpError(400, 'Thiếu nội dung yêu cầu.');
@@ -100,6 +100,7 @@ function validateCoach(body: any): CoachRequest {
   if (body.type === 'hint' && (!body.best || !body.features)) throw new HttpError(400, 'Thiếu best/features.');
   if (body.type === 'ask' && (typeof body.question !== 'string' || !body.features)) throw new HttpError(400, 'Thiếu question/features.');
   if (body.type === 'guide' && (typeof body.question !== 'string' || !body.question.trim() || !body.lesson || typeof body.lesson.title !== 'string')) throw new HttpError(400, 'Thiếu question/lesson.');
+  if (body.type === 'assessment' && !body.assessment?.scores) throw new HttpError(400, 'Thiếu assessment.');
   if (body.type === 'summary' && !body.summary) throw new HttpError(400, 'Thiếu summary.');
   return body as CoachRequest;
 }
@@ -142,7 +143,7 @@ async function coach(req: IncomingMessage, res: ServerResponse): Promise<void> {
   };
 
   try {
-    const full = await providers[body.provider].send(body.sessionId, body.model, body.type === 'guide' ? GUIDE_PROMPT : SYSTEM_PROMPT, message, onDelta, abort.signal);
+    const full = await providers[body.provider].send(body.sessionId, body.model, body.type === 'guide' ? GUIDE_PROMPT : body.type === 'assessment' ? ASSESS_PROMPT : SYSTEM_PROMPT, message, onDelta, abort.signal);
     const parsed = hide ? parseReply(full) : { text: tidy(full), concepts: [] };
     emit({ type: 'done', text: parsed.text, concepts: parsed.concepts });
   } catch (err) {
@@ -165,7 +166,8 @@ function validateGame(g: any): SavedGame {
     (g.playerColor === 'w' || g.playerColor === 'b') && Number.isFinite(g.botLevel) && Number.isFinite(g.botElo) &&
     ['win', 'loss', 'draw', 'unfinished'].includes(g.result) && Number.isFinite(g.accuracy) && Number.isFinite(g.estimatedElo) &&
     typeof g.pgn === 'string' && (g.mistakes === undefined || Array.isArray(g.mistakes)) &&
-    (g.moves === undefined || Array.isArray(g.moves)) && (g.rated === undefined || typeof g.rated === 'boolean');
+    (g.moves === undefined || Array.isArray(g.moves)) && (g.rated === undefined || typeof g.rated === 'boolean') &&
+    (g.mode === undefined || g.mode === 'learn' || g.mode === 'exam') && (g.assessment === undefined || (typeof g.assessment === 'object' && g.assessment !== null && typeof g.assessment.scores === 'object'));
   if (!ok) throw new HttpError(400, 'Ván cờ không đúng định dạng.');
   return g as SavedGame;
 }
@@ -194,6 +196,7 @@ const server = createServer((req, res) => {
         if (!game) throw new HttpError(404, 'Không tìm thấy ván cờ.');
         return json(res, 200, game);
       }
+      if (route === 'GET /api/assessments') return json(res, 200, getAssessments(limitParam(url, 10, 100)));
       if (route === 'GET /api/drills') return json(res, 200, getDrills(limitParam(url, 10, 100)));
       const drill = /^\/api\/drills\/(\d+)\/result$/.exec(path);
       if (req.method === 'POST' && drill) {

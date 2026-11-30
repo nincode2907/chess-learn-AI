@@ -3,8 +3,9 @@ import { LEVELS } from '../core/bot.ts';
 import { lessonForConcept } from '../guide/index.ts';
 import { sharedMaia } from '../core/maia.ts';
 import { conceptById } from '../core/concepts.ts';
-import { getDrills, getProfile, getProviders } from '../api.ts';
-import type { DrillQueue, Profile, ProviderId, ProviderStatus } from '../core/types.ts';
+import { getAssessments, getDrills, getProfile, getProviders } from '../api.ts';
+import { CRITERIA } from '../core/assessment.ts';
+import type { AssessmentHistoryItem, DrillQueue, Profile, ProviderId, ProviderStatus } from '../core/types.ts';
 
 export interface Settings {
   color: 'w' | 'b' | 'random';
@@ -42,6 +43,40 @@ function record(profile: Profile | null, botElo: number) {
   return profile?.byBot.find((r) => r.botElo === botElo) ?? EMPTY_RECORD;
 }
 
+/** Trend of the six exam criteria over the last exam games (oldest left). */
+function Progress({ items }: { items: AssessmentHistoryItem[] }) {
+  const ordered = [...items].reverse();
+  return (
+    <>
+      <h3 title="Chỉ tính các ván ở chế độ Thi đấu">Tiến bộ qua {items.length} ván thi đấu</h3>
+      <ul className="progress">
+        {CRITERIA.map((c) => {
+          const vals = ordered.map((i) => i.assessment.scores[c.id]);
+          const known = vals.filter((v): v is number => v !== null);
+          // Scale to this criterion's own range so a few points of change are still visible.
+          const lo = Math.min(...known) - 5;
+          const span = Math.max(...known) + 5 - lo;
+          const pts = vals.flatMap((v, i) => (v === null ? [] : [{ x: ordered.length < 2 ? 30 : (i / (ordered.length - 1)) * 60, y: 18 - ((v - lo) / span) * 16 }]));
+          const last = known[known.length - 1];
+          const prev = known[known.length - 2];
+          const d = last !== undefined && prev !== undefined ? last - prev : null;
+          return (
+            <li key={c.id} title={c.hint}>
+              <span className="pg-name">{c.label}</span>
+              <svg viewBox="0 0 60 20" className="pg-spark" aria-hidden="true">
+                {pts.length > 1 && <polyline points={pts.map((p) => `${p.x},${p.y}`).join(' ')} />}
+                {pts.length > 0 && <circle cx={pts[pts.length - 1].x} cy={pts[pts.length - 1].y} r="2" />}
+              </svg>
+              <b className="pg-val">{last ?? '—'}</b>
+              <span className={`pg-d ${d === null ? '' : d > 0 ? 'up' : d < 0 ? 'down' : ''}`}>{d === null || Math.abs(d) < 1 ? '' : `${d > 0 ? '▲' : '▼'}${Math.abs(Math.round(d))}`}</span>
+            </li>
+          );
+        })}
+      </ul>
+    </>
+  );
+}
+
 const RESULT_LABEL: Record<string, string> = { win: 'Thắng', loss: 'Thua', draw: 'Hoà', unfinished: 'Dở dang' };
 
 export function Setup({
@@ -63,11 +98,13 @@ export function Setup({
   const [profile, setProfile] = useState<Profile | null>(null);
   const [serverDown, setServerDown] = useState(false);
   const [maiaDown, setMaiaDown] = useState(false);
+  const [progress, setProgress] = useState<AssessmentHistoryItem[]>([]);
 
   useEffect(() => {
     getProviders().then(setProviders, () => setServerDown(true));
     getProfile().then(setProfile, () => undefined);
     getDrills(1).then(setDrills, () => undefined);
+    getAssessments(10).then(setProgress, () => undefined);
     void sharedMaia().ready.then((ok) => setMaiaDown(!ok));
   }, []);
 
@@ -238,6 +275,7 @@ export function Setup({
                 </ul>
               </>
             )}
+            {progress.length > 0 && <Progress items={progress} />}
             <h3>Ván gần đây</h3>
             <ul className="recent">
               {profile.recent.slice(0, 6).map((g) => (

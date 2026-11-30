@@ -796,3 +796,38 @@ button.concept:hover:not(:disabled) { border-color: var(--brass); color: var(--t
 .g-board .board.cg-wrap coords.ranks coord { display: flex; align-items: center; justify-content: center; padding: 0; }
 .g-board .board.cg-wrap coords.files { bottom: -16px; left: 0; width: 100%; height: 14px; align-items: center; }
 .g-board .board.cg-wrap coords.files coord { text-align: center; padding: 0; }
+
+/* ---- exam assessment ---- */
+.assess-card { margin: 10px 0; padding: 12px 12px 10px; background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px; }
+.assess-title { font: 700 11px/1.2 var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--brass); margin-bottom: 8px; }
+.as-head, .as-row { display: grid; grid-template-columns: 1fr 52px 42px 42px; column-gap: 6px; align-items: baseline; }
+.as-head { white-space: nowrap; font-size: 10.5px; color: var(--muted); text-align: right; padding-bottom: 2px; }
+.as-head span:first-child { text-align: left; }
+.as-row { padding: 6px 0 5px; border-top: 1px solid var(--line-soft); }
+.as-name { font-size: 13.5px; color: var(--text); }
+.as-score { text-align: right; font: 700 15px/1 var(--sans); font-variant-numeric: tabular-nums; color: var(--text); }
+.as-delta { text-align: right; font-size: 11.5px; font-variant-numeric: tabular-nums; color: var(--muted); }
+.as-delta.up, .as-note .up { color: var(--moss); }
+.as-delta.down, .as-note .down { color: var(--danger); }
+.as-delta.none, .as-delta.flat { color: var(--muted); }
+.as-bar { grid-column: 1 / -1; position: relative; height: 4px; margin-top: 5px; border-radius: 2px; background: #0004; }
+.as-bar i { position: absolute; inset: 0 auto 0 0; border-radius: 2px; background: var(--brass); }
+.as-bar b { position: absolute; top: -2px; width: 2px; height: 8px; margin-left: -1px; background: var(--text); opacity: .7; }
+.as-detail { grid-column: 1 / -1; margin-top: 3px; font-size: 11.5px; line-height: 1.35; color: var(--muted); }
+.as-note { margin: 8px 0 0; font-size: 12.5px; line-height: 1.45; color: var(--text-soft); }
+.as-note.dim { color: var(--muted); font-size: 11.5px; }
+.as-ask { margin-top: 10px; width: 100%; font-size: 13px; padding: 7px 10px; }
+.as-comment { margin-top: 10px; padding: 9px 11px; font-size: 13.5px; line-height: 1.5; color: var(--text); background: #0003; border-left: 2px solid var(--brass); border-radius: 4px; white-space: pre-wrap; }
+.as-comment.error { border-left-color: var(--danger); }
+
+.progress { list-style: none; margin: 0 0 6px; padding: 0; font-size: 13.5px; }
+.progress li { display: grid; grid-template-columns: 1fr 60px 26px 38px; align-items: center; column-gap: 8px; padding: 5px 0; border-bottom: 1px solid var(--line-soft); }
+.progress li:last-child { border-bottom: none; }
+.pg-name { color: var(--text-soft); }
+.pg-spark { width: 60px; height: 20px; overflow: visible; }
+.pg-spark polyline { fill: none; stroke: var(--brass); stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; }
+.pg-spark circle { fill: var(--brass); }
+.pg-val { text-align: right; font-variant-numeric: tabular-nums; }
+.pg-d { font-size: 11.5px; text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
+.pg-d.up { color: var(--moss); }
+.pg-d.down { color: var(--danger); }

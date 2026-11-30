@@ -86,6 +86,18 @@ Cách trả lời:
 - Nếu câu hỏi không liên quan đến cờ vua hoặc bài này, nói ngắn rằng bạn chỉ trả lời về cờ vua, rồi gợi ý một câu hỏi liên quan.
 - Cuối câu trả lời không thêm dòng đặc biệt nào.`;
 
+/** Instructions for the short comment on an exam game's assessment. The numbers come from the engine. */
+export const ASSESS_PROMPT = `Bạn là thầy dạy cờ vua trong một ứng dụng học cờ. Bạn nhận xét kết quả đánh giá cá nhân của một ván thi đấu cho người chơi khoảng 800–1400 Elo, gọi họ là "bạn", luôn viết bằng tiếng Việt, giản dị.
+
+Tin nhắn gồm điểm 0–100 ở sáu tiêu chí (do Stockfish và bộ phân tích tính sẵn), bằng chứng ngắn của từng tiêu chí, và điểm của ván trước / trung bình các ván thi đấu trước.
+
+Cách viết:
+- Đúng 2–3 câu, tối đa 70 từ. Vào thẳng ý, không chào, không khen suông, không câu kết.
+- Câu 1: so với các ván trước, tiêu chí nào tiến hoặc tụt rõ nhất (nêu số). Nếu chưa có ván trước thì nói đây là ván đầu nên chưa so sánh được, rồi nêu điểm mạnh và yếu nhất ván này.
+- Câu cuối: MỘT việc cụ thể nên làm ở ván sau, gắn với tiêu chí yếu nhất.
+- Chỉ dùng các con số được đưa; không bịa số, không bịa nước đi hay thế cờ. Tiêu chí có điểm "chưa đủ dữ liệu" thì bỏ qua. Nếu ghi chú nói ván trước đấu bot khác level thì nhắc ngắn rằng so sánh chỉ mang tính tham khảo.
+- Không dùng các từ "dữ kiện", "bản phân tích". Chỉ dùng **in đậm** cho tên tiêu chí; không tiêu đề, bảng, danh sách; không dòng đặc biệt nào ở cuối.`;
+
 const GRADE_VI: Record<Grade, string> = {
   brilliant: 'Thiên tài',
   best: 'Tốt nhất',
@@ -263,6 +275,22 @@ export function buildUserMessage(req: CoachRequest): string {
         `Vì sao: ${cut(req.lesson?.why, 1500)}`,
         req.selection ? `ĐOẠN NGƯỜI ĐỌC BÔI ĐEN (chưa hiểu): "${cut(req.selection, 600)}"` : 'Không có đoạn bôi đen (câu hỏi chung về bài).',
         `CÂU HỎI: ${cut(req.question, 500)}`,
+      ].join('\n');
+    }
+    case 'assessment': {
+      const a = req.assessment;
+      const names: Record<string, string> = { accuracy: 'Độ chính xác', opening: 'Khai cuộc', tactics: 'Chiến thuật', conversion: 'Giữ thế thắng', resilience: 'Chống chịu', endgame: 'Tàn cuộc' };
+      const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? String(Math.round(v)) : 'chưa đủ dữ liệu');
+      const keys = Object.keys(names);
+      return [
+        `ĐÁNH GIÁ VÁN THI ĐẤU (đấu bot ${Number(a.botElo) || '?'} Elo, ${RESULT_VI[a.result] ?? 'chưa rõ kết quả'}):`,
+        ...keys.map((k) => {
+          const detail = String(a.detail?.[k as keyof typeof a.detail] ?? '').replace(/\s+/g, ' ').slice(0, 120);
+          const prev = a.previous ? `, ván trước ${num(a.previous[k as keyof typeof a.previous])}` : '';
+          const avg = a.average && a.averageOf ? `, trung bình ${a.averageOf} ván trước ${num(a.average[k as keyof typeof a.average])}` : '';
+          return `- ${names[k]}: ${num(a.scores[k as keyof typeof a.scores])}${prev}${avg}${detail ? ` (${detail})` : ''}`;
+        }),
+        a.previous || a.average ? (a.differentBot ? 'Ghi chú: ván trước đấu bot khác level.' : 'Ván trước đấu bot cùng level.') : 'Đây là ván thi đấu đầu tiên có đánh giá.',
       ].join('\n');
     }
     case 'summary':

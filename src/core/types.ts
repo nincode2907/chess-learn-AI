@@ -212,9 +212,23 @@ export type CoachRequest = {
     }
   | { type: 'explain-more'; brief: MoveBrief }
   | { type: 'summary'; summary: GameSummaryInput }
+  /** A short written comment on the numbers of an exam game's assessment. */
+  | { type: 'assessment'; assessment: AssessmentInput }
   /** A question from the handbook: about a passage the reader selected, or about the lesson in general. */
   | { type: 'guide'; question: string; selection?: string; lesson: { title: string; rule: string; why: string } }
 );
+
+export interface AssessmentInput {
+  botElo: number;
+  result: SavedGame['result'];
+  scores: Record<AssessmentCriterion, number | null>;
+  detail: Record<AssessmentCriterion, string>;
+  /** Scores of the previous exam game and the mean of up to five earlier ones; null when there are none. */
+  previous: Record<AssessmentCriterion, number | null> | null;
+  average: Record<AssessmentCriterion, number | null> | null;
+  averageOf: number;
+  differentBot: boolean;
+}
 
 /** SSE `data:` payloads from POST /api/coach. */
 export type CoachEvent =
@@ -240,6 +254,30 @@ export interface SavedGame {
   moves?: SavedMove[];
   /** False when the game was too short to count towards the Elo estimate and averages. Default true. */
   rated?: boolean;
+  /** How the game was played. Games saved before this existed count as 'learn'. */
+  mode?: 'learn' | 'exam';
+  /** Personal assessment; only exam games of enough length have one. */
+  assessment?: Assessment;
+}
+
+export type AssessmentCriterion = 'accuracy' | 'opening' | 'tactics' | 'conversion' | 'resilience' | 'endgame';
+
+/** Six scores 0..100 from the engine's grades. A null score means the game gave too little to judge it. */
+export interface Assessment {
+  version: 1;
+  scores: Record<AssessmentCriterion, number | null>;
+  /** One line of evidence per criterion, in Vietnamese. */
+  detail: Record<AssessmentCriterion, string>;
+}
+
+/** Row of GET /api/assessments: an exam game with its assessment, most recent first. */
+export interface AssessmentHistoryItem {
+  id: string;
+  endedAt: string;
+  botLevel: number;
+  botElo: number;
+  result: SavedGame['result'];
+  assessment: Assessment;
 }
 
 /** One move of a saved game, with what the engine and the coach said about it. */

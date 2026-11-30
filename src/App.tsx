@@ -15,8 +15,9 @@ import { analyzePosition, describeLineFacts } from './core/features.ts';
 import { GRADE_INFO, emptyCounts, estimateElo, gameAccuracy } from './core/grade.ts';
 import { playSound } from './sound.ts';
 import { SoundToggle } from './components/SoundToggle.tsx';
-import { resetCoach, saveGame, streamCoach } from './api.ts';
-import type { CoachRequest, Color, Grade, PositionEval, SavedGame } from './core/types.ts';
+import { getAssessments, resetCoach, saveGame, streamCoach } from './api.ts';
+import { assess, compare } from './core/assessment.ts';
+import type { Assessment, CoachRequest, Color, Grade, PositionEval, SavedGame } from './core/types.ts';
 
 type Phase = 'setup' | 'player' | 'grading' | 'await-continue' | 'bot-thinking' | 'over';
 
@@ -217,7 +218,42 @@ export default function App() {
       const estimatedElo = enoughMoves
         ? Math.min(estimateElo({ accuracy, botElo: level.elo, result, moves: mine.length }), level.elo + 600)
         : null;
-      const stats: SummaryStats = { resultText, accuracy, estimatedElo, counts };
+      // Exam games get a personal assessment, compared with the earlier exam games.
+      let assessment: Assessment | undefined;
+      let stats: SummaryStats = { resultText, accuracy, estimatedElo, counts };
+      if (settingsRef.current.mode === 'exam' && enoughMoves) {
+        assessment = assess({
+          accuracy,
+          result,
+          moves: s.records.map((r) => ({
+            ply: r.ply,
+            san: r.san,
+            uci: r.uci,
+            isPlayer: r.isPlayer,
+            playerWin: r.brief?.playerWin ?? null,
+            grade: r.brief?.grade.grade ?? null,
+            winDrop: r.brief?.grade.winDrop ?? null,
+            bestSan: null,
+            bestUci: null,
+            coachText: '',
+            concepts: [],
+          })),
+        });
+        const history = await getAssessments(5).catch(() => []);
+        if (t !== token.current) return;
+        stats = {
+          ...stats,
+          assessment: {
+            current: assessment,
+            comparison: compare(assessment, level.elo, history),
+            botElo: level.elo,
+            result,
+            provider: settingsRef.current.provider,
+            model: settingsRef.current.model,
+            sessionId: sessionId.current,
+          },
+        };
+      }
       const id = feedId.current++;
       update((st) => ({
         ...st,
@@ -250,6 +286,8 @@ export default function App() {
           accuracy,
           estimatedElo: eloForRecord,
           rated: enoughMoves,
+          mode: settingsRef.current.mode,
+          assessment,
           counts,
           pgn,
           mistakes: bad.map((r) => ({

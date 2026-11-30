@@ -63,6 +63,8 @@ Dưới bàn cờ: **Đi lại** (lùi nước, chỉ ở chế độ Học), **
 - **Luyện lại sai lầm:** các thế cờ bạn từng đi sai (mức Sai lầm và Sai lầm nghiêm trọng) quay lại thành bài tập, ôn theo lịch giãn cách: đúng thì hỏi lại sau 1, 3, 7, 16, 35, 90 ngày; sai thì hỏi lại sau 10 phút. Chỉ lần trả lời đầu tiên được tính.
 - **Hồ sơ** (cột phải ở sảnh): Elo ước lượng, độ chính xác trung bình, các lỗi hay gặp (bấm để mở bài tương ứng trong cẩm nang). Elo chỉ tính từ ván có từ 10 nước của bạn trở lên và là con số thô, không phải Elo cờ chính thức.
 
+- **Đánh giá cá nhân (chỉ ván Thi đấu từ 10 nước trở lên):** cuối ván hiện 6 điểm 0–100: Độ chính xác, Khai cuộc, Chiến thuật, Giữ thế thắng, Chống chịu, Tàn cuộc, tính từ dữ liệu Stockfish, kèm mức tăng/giảm so với ván Thi đấu trước và trung bình 5 ván trước. Tiêu chí nào ván không đủ dữ liệu (ví dụ chưa vào tàn cuộc) thì hiện "—". Nút "Nhận xét bằng AI" cho 2–3 câu từ các con số đó. Cột Hồ sơ ở sảnh có mục "Tiến bộ" cho thấy xu hướng qua các ván. Ván Học không được so sánh vì có gợi ý và đi lại.
+
 ## Cẩm nang
 
 Nút hình quyển sách ở sảnh và trên thanh trên cùng (mở giữa ván thì ván được giữ nguyên). Gồm **48 bài, 7 phần**: nền tảng, quy trình nghĩ mỗi nước, khai cuộc, chiến thuật, chiến lược, tàn cuộc, tâm lý và cách luyện, cộng một trang **Tóm tắt một trang** (28 quy tắc để liếc trước mỗi ván).

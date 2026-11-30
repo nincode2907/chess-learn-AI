@@ -1,4 +1,4 @@
-import type { CoachEvent, CoachRequest, DrillQueue, DrillResult, GameListItem, Profile, ProviderStatus, SavedGame } from './core/types.ts';
+import type { AssessmentHistoryItem, CoachEvent, CoachRequest, DrillQueue, DrillResult, GameListItem, Profile, ProviderStatus, SavedGame } from './core/types.ts';
 
 /** Streams the coach's reply. Resolves when the stream ends; rejects on abort. */
 export async function streamCoach(
@@ -100,4 +100,8 @@ export async function sendDrillResult(id: number, correct: boolean): Promise<Dri
   });
   if (!res.ok) throw new Error(String(res.status));
   return res.json();
+}
+
+export function getAssessments(limit = 10): Promise<AssessmentHistoryItem[]> {
+  return getJson(`/api/assessments?limit=${limit}`);
 }
