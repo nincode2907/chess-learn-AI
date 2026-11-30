@@ -179,6 +179,7 @@ export default function App() {
     (ply: number, auto = false) => {
       const rec = gameRef.current.records[ply];
       if (!rec?.brief) return;
+      if (auto && settingsRef.current.detail === 'off') return;
       const short = auto && settingsRef.current.detail === 'brief';
       if (short && !wantsAutoCoach(rec.brief)) return;
       patchRecord(ply, { coachState: 'streaming', coachText: '', coachError: null });
@@ -489,8 +490,10 @@ export default function App() {
       });
       patchRecord(ply, { brief, bestUci: evalBefore.lines[0]?.uci ?? null });
       if (!exam) {
-        if (brief.grade.grade === 'blunder' || brief.grade.grade === 'mistake') playSound('mistake');
-        else if (brief.grade.grade === 'brilliant') playSound('brilliant');
+        if (settingsRef.current.detail !== 'off') {
+          if (brief.grade.grade === 'blunder' || brief.grade.grade === 'mistake') playSound('mistake');
+          else if (brief.grade.grade === 'brilliant') playSound('brilliant');
+        }
         coachMove(ply, true);
       }
       if (over) {
@@ -655,7 +658,7 @@ export default function App() {
     setSettings(next);
     saveSettings(next);
   }, []);
-  const setDetail = useCallback((detail: 'brief' | 'deep') => patchSettings({ detail }), [patchSettings]);
+  const setDetail = useCallback((detail: Settings['detail']) => patchSettings({ detail }), [patchSettings]);
 
   // "Tự động": the bot answers by itself shortly after your move has been graded, long enough to
   // see the note appear.
@@ -807,7 +810,8 @@ export default function App() {
     );
   }
 
-  const showBar = !exam || game.phase === 'over';
+  // "Tắt" plays like a normal game: no evaluation bar, grades or notes until the game is over.
+  const showBar = (!exam && settings.detail !== 'off') || game.phase === 'over';
   const pairs: MoveRecord[][] = [];
   for (const r of game.records) {
     if (r.color === 'w' || pairs.length === 0) pairs.push([r]);
@@ -930,6 +934,9 @@ export default function App() {
                 </button>
                 <button className={settings.detail === 'deep' ? 'selected' : ''} onClick={() => setDetail('deep')} title="Coach AI giải thích từng nước">
                   Chuyên sâu
+                </button>
+                <button className={settings.detail === 'off' ? 'selected' : ''} onClick={() => setDetail('off')} title="Không hiện chấm điểm, thanh cơ hội thắng hay nhận xét trong lúc chơi; vẫn hỏi coach và xin gợi ý được">
+                  Tắt
                 </button>
               </div>
             </div>

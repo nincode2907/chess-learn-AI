@@ -14,7 +14,7 @@ export interface Settings {
   provider: ProviderId;
   model: string;
   /** Sidebar analysis: short logic-built notes, or the AI coach on every move. */
-  detail: 'brief' | 'deep';
+  detail: 'brief' | 'deep' | 'off';
   /** The bot replies by itself after your move instead of waiting for Space / Tab. */
   autoBot: boolean;
 }

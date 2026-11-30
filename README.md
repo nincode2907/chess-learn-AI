@@ -46,7 +46,7 @@ Công tắc ở góc sidebar:
 | Công tắc | Ý nghĩa |
 |---|---|
 | **Đối thủ: Space / Tự động** | Bot chờ bạn nhấn phím, hay tự đi. |
-| **Sơ lược / Chuyên sâu** | Sơ lược: nhận xét ngắn dựng thẳng từ dữ liệu Stockfish, không gọi AI (AI chỉ tự thêm 1–2 câu ở nước sai lầm hoặc thiên tài, và có nút "Giải thích bằng AI" ở mọi nước). Chuyên sâu: AI giải thích từng nước. |
+| **Sơ lược / Chuyên sâu / Tắt** | Sơ lược: nhận xét ngắn dựng thẳng từ dữ liệu Stockfish, không gọi AI (AI chỉ tự thêm 1–2 câu ở nước sai lầm hoặc thiên tài, và có nút "Giải thích bằng AI" ở mọi nước). Chuyên sâu: AI giải thích từng nước. Tắt: không hiện chấm điểm, thanh cơ hội thắng hay nhận xét trong lúc chơi (vẫn hỏi coach và xin gợi ý được); bật lại thì các nước đã đi hiện nhận xét. |
 
 Các nút và ô dưới sidebar:
 

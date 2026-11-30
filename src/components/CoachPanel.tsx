@@ -195,7 +195,7 @@ function MoveCard({
   rec: MoveRecord;
   latest: boolean;
   canExplain: boolean;
-  detail: 'brief' | 'deep';
+  detail: 'brief' | 'deep' | 'off';
   onExplain: (ply: number) => void;
   onExplainMore: (ply: number) => void;
   onView: (ply: number) => void;
@@ -290,7 +290,7 @@ export function CoachPanel({
   feed: FeedItem[];
   records: MoveRecord[];
   canExplain: boolean;
-  detail: 'brief' | 'deep';
+  detail: 'brief' | 'deep' | 'off';
   onExplain: (ply: number) => void;
   onExplainMore: (ply: number) => void;
   onView: (ply: number) => void;
@@ -333,7 +333,10 @@ export function CoachPanel({
         stuck.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
       }}
     >
-      {feed.length === 0 && (
+      {detail === 'off' && !feed.some((i) => i.kind !== 'move') && (
+        <div className="empty">Đang tắt phân tích: không chấm điểm hay nhận xét trong lúc chơi. Cuối ván vẫn có tổng kết, và ván vẫn được lưu để xem lại. Bật lại Sơ lược / Chuyên sâu bất cứ lúc nào, các nước đã đi sẽ hiện nhận xét.</div>
+      )}
+      {detail !== 'off' && feed.length === 0 && (
         <div className="empty">
           Hãy đi nước đầu tiên. Mỗi nước của bạn sẽ được chấm và nhận xét ở đây. Đổi Sơ lược / Chuyên sâu ở góc trên để chọn mức phân tích.
         </div>
@@ -341,7 +344,7 @@ export function CoachPanel({
       {feed.map((item) => {
         if (item.kind === 'move') {
           const rec = records[item.ply];
-          if (!rec) return null;
+          if (!rec || detail === 'off') return null;
           return (
             <MoveCard
               key={item.id}
